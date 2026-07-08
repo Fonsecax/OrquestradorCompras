@@ -1,0 +1,21 @@
+# Visual Studio / .NET
+bin/
+obj/
+*.user
+*.userosscache
+*.sln.docstates
+.vs/
+
+# Go
+Orquestrador.Worker/Orquestrador.Worker
+*.exe
+*.exe~
+*.dll
+*.so
+*.dylib
+*.test
+*.out
+
+# Docker / Ambiente
+.env
+pgdata/

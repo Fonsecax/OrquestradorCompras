@@ -1,0 +1,35 @@
+@apiUrl = http://localhost:5190/api
+
+### 1. Garantir que o UsuÃ¡rio Existe
+POST {{apiUrl}}/usuarios
+Content-Type: application/json
+
+{
+  "nome": "Erick Fonseca",
+  "email": "erick.teste@orquestrador.com"
+}
+
+### ==========================================
+
+### 2. Fazer Login e Pegar o Token
+# @name fazerLogin
+POST {{apiUrl}}/auth/login
+Content-Type: application/json
+
+"erick.teste@orquestrador.com"
+
+### ==========================================
+
+### 3. Criar Pacote de Forma Segura
+POST {{apiUrl}}/pacotes
+Content-Type: application/json
+Authorization: Bearer {{fazerLogin.response.body.token}}
+
+{
+  "codigoRastreio": "NL987654321BR",
+  "descricao": "Teclado MecÃ¢nico"
+}
+
+### 4. Listar os Pacotes do UsuÃ¡rio Autenticado
+GET {{apiUrl}}/pacotes
+Authorization: Bearer {{fazerLogin.response.body.token}}
