@@ -36,17 +36,27 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("PermitirTudo", policy =>
+    {
+        policy.AllowAnyOrigin()   // Permite qualquer origem (qualquer HTML)
+              .AllowAnyHeader()   // Permite enviar o header de Authorization
+              .AllowAnyMethod();  // Permite GET, POST, PUT, DELETE, etc.
+    });
+});
+
 var app = builder.Build();
 
-app.UseAuthentication();
-app.UseAuthorization(); 
-app.MapControllers();
-
-// Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
 }
 
 app.UseHttpsRedirection();
+app.UseCors("PermitirTudo");
+app.UseAuthentication();
+app.UseAuthorization(); 
+app.MapControllers();
+
 app.Run();

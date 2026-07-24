@@ -5,8 +5,8 @@ POST {{apiUrl}}/usuarios
 Content-Type: application/json
 
 {
-  "nome": "Erick Fonseca",
-  "email": "erick.teste@orquestrador.com"
+  "nome": "Laura",
+  "email": "laurinha@gmail.com"
 }
 
 ### ==========================================
@@ -26,8 +26,8 @@ Content-Type: application/json
 Authorization: Bearer {{fazerLogin.response.body.token}}
 
 {
-  "codigoRastreio": "NL987654321BR",
-  "descricao": "Teclado MecÃ¢nico"
+  "codigoRastreio": "QB927547394BR",
+  "descricao": "Quebra cabeÃ§a 2000 peÃ§as"
 }
 
 ### 4. Listar os Pacotes do UsuÃ¡rio Autenticado
