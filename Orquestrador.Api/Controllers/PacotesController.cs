@@ -44,7 +44,8 @@ namespace Orquestrador.Api.Controllers
                 CodigoRastreio = pacote.CodigoRastreio,
                 Descricao = pacote.Descricao,
                 StatusAtual = pacote.StatusAtual,
-                DataCriacao = pacote.DataCriacao
+                DataCriacao = pacote.DataCriacao,
+                HistoricoBruto = pacote.HistoricoBruto
             };
 
             return CreatedAtAction(nameof(CriarPacote), new { id = pacote.Id }, response);
@@ -69,7 +70,8 @@ namespace Orquestrador.Api.Controllers
                     CodigoRastreio = p.CodigoRastreio,
                     Descricao = p.Descricao,
                     StatusAtual = p.StatusAtual,
-                    DataCriacao = p.DataCriacao
+                    DataCriacao = p.DataCriacao,
+                    HistoricoBruto = p.HistoricoBruto
                 })
                 .ToListAsync();
 

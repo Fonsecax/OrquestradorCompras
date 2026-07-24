@@ -3,68 +3,31 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Orquestrador - Relatório</title>
-    <style>
-        body { font-family: Arial, sans-serif; padding: 40px; background-color: #f4f4f9; }
-        .container { max-width: 600px; margin: 0 auto; background: white; padding: 20px; border-radius: 8px; box-shadow: 0 4px 8px rgba(0,0,0,0.1); }
-        input { width: 100%; padding: 10px; margin: 10px 0; box-sizing: border-box; }
-        button { background-color: #007bff; color: white; border: none; padding: 10px 20px; cursor: pointer; border-radius: 4px; font-weight: bold; width: 100%; }
-        button:hover { background-color: #0056b3; }
-        pre { background: #eee; padding: 15px; border-radius: 4px; overflow-x: auto; }
-    </style>
+    <title>Orquestrador | Rastreio</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
 </head>
 <body>
+    <div class="app-container">
+        <!-- Cabeçalho e Autenticação -->
+        <header class="header">
+            <h1>📦 Rastreio em Tempo Real</h1>
+            <div class="auth-box">
+                <input type="text" id="tokenInput" placeholder="Cole seu Token JWT aqui...">
+                <button id="btnAtualizar">Atualizar Dados</button>
+            </div>
+        </header>
 
-    <div class="container">
-        <h2>Painel de Encomendas</h2>
-        
-        <label for="tokenInput">Cole seu Token JWT do VSCode aqui:</label>
-        <input type="text" id="tokenInput" placeholder="eyJhbGciOi...">
-
-        <!-- Um único botão focado em gerar o relatório completo -->
-        <button id="btnRelatorio">Gerar Relatório de Pacotes</button>
-
-        <div id="resultadoContainer" style="display: none; margin-top: 20px;">
-            <h3>Seus Pacotes:</h3>
-            <pre id="resultado"></pre>
-        </div>
+        <!-- Onde os pacotes vão aparecer -->
+        <main>
+            <div id="loading" class="hidden">Buscando atualizações na esteira...</div>
+            <div id="pacotesContainer" class="grid-pacotes">
+                <!-- Os cards serão injetados aqui pelo JavaScript -->
+            </div>
+        </main>
     </div>
 
-    <script>
-        document.getElementById('btnRelatorio').addEventListener('click', async () => {
-            const token = document.getElementById('tokenInput').value;
-            const divResultado = document.getElementById('resultado');
-            const containerResultado = document.getElementById('resultadoContainer');
-
-            if (!token) {
-                alert("Por favor, cole o token de autenticação primeiro!");
-                return;
-            }
-
-            containerResultado.style.display = 'block';
-            divResultado.innerText = "Buscando relatório no banco de dados...";
-
-            try {
-                // Batendo na nossa API C#
-                const response = await fetch('http://localhost:5432/api/pacotes', {
-                    method: 'GET',
-                    headers: {
-                        'Authorization': `Bearer ${token}`,
-                        'Content-Type': 'application/json'
-                    }
-                });
-
-                if (response.ok) {
-                    const pacotes = await response.json();
-                    // Exibe o JSON de forma bonita na tela
-                    divResultado.innerText = JSON.stringify(pacotes, null, 2);
-                } else {
-                    divResultado.innerText = `Falha na requisição: Erro ${response.status}`;
-                }
-            } catch (erro) {
-                divResultado.innerText = `Erro de conexão com a API: ${erro.message}\n\nVerifique se o backend está rodando e se o CORS está liberado.`;
-            }
-        });
-    </script>
+    <!-- Aqui ele chama o arquivo app.js separado! -->
+    <script src="app.js"></script> 
 </body>
 </html>

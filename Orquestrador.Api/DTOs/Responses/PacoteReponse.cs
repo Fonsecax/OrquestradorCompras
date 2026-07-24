@@ -12,5 +12,6 @@ namespace Orquestrador.Api.DTOs.Responses
         public string Descricao { get; set; } = string.Empty;
         public string StatusAtual { get; set; } = string.Empty;
         public DateTime DataCriacao { get; set; }
+        public string? HistoricoBruto { get; set; } 
     }
 }
