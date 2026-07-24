@@ -1,0 +1,13 @@
+# Etapa de Build
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+COPY ["Orquestrador.Api.csproj", "./"]
+RUN dotnet restore "./Orquestrador.Api.csproj"
+COPY . .
+RUN dotnet publish "./Orquestrador.Api.csproj" -c Release -o /app/publish
+
+# Etapa de Execução (Final)
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS final
+WORKDIR /app
+COPY --from=build /app/publish .
+ENTRYPOINT ["dotnet", "Orquestrador.Api.dll"]

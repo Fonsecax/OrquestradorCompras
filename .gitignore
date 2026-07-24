@@ -19,3 +19,13 @@ Orquestrador.Worker/Orquestrador.Worker
 # Docker / Ambiente
 .env
 pgdata/
+
+# Sistema Operacional (Windows)
+Thumbs.db
+
+# VS Code (Evita subir configurações visuais da sua máquina)
+.vscode/
+
+# .NET Extras (Logs de testes e configurações locais)
+TestResults/
+appsettings.Development.json

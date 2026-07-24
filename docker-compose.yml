@@ -2,17 +2,45 @@ version: '3.8'
 
 services:
   db:
-    image: postgres:15-alpine
-    container_name: orquestrador_db
-    restart: always
+    image: postgres:15
+    container_name: tracking_db
     environment:
       POSTGRES_USER: admin
-      POSTGRES_PASSWORD: REDACTED_PASSWORD
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
       POSTGRES_DB: TrackingDb
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+
+  api:
+    build:
+      context: ./Orquestrador.Api
+    container_name: tracking_api
+    ports:
+      - "5190:8080" # O .NET 8 roda na porta 8080 dentro do container
+    environment:
+      # Sobrescreve a connection string do appsettings.json apontando para o 'db'
+      - ConnectionStrings__DefaultConnection=Host=db;Port=5432;Database=TrackingDb;Username=admin;Password=REDACTED_PASSWORD
+      - JwtSettings__Key=${JWT_KEY}
+      - JwtSettings__Issuer=OrquestradorAuth
+      - JwtSettings__Audience=OrquestradorApp
+    depends_on:
+      - db
+
+  worker:
+    build:
+      context: ./Orquestrador.Worker
+    container_name: tracking_worker
+    environment:
+      # Sobrescreve o arquivo .env apontando para o 'db'
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_USER=admin
+      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=TrackingDb
+    depends_on:
+      - db
 
 volumes:
   pgdata:
