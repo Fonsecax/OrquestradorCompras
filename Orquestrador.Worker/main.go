@@ -14,20 +14,17 @@ import (
 )
 
 func main() {
-	// 1. Carrega as variÃƒÂ¡veis de ambiente do arquivo .env
 	err := godotenv.Load()
 	if err != nil {
 		log.Println("Aviso: Arquivo .env nÃƒÂ£o encontrado. Usando variÃƒÂ¡veis de ambiente do SO.")
 	}
 
-	// 2. Resgata os valores de forma segura (tudo vem como string)
 	host := os.Getenv("DB_HOST")
 	port := os.Getenv("DB_PORT")
 	user := os.Getenv("DB_USER")
 	password := os.Getenv("DB_PASSWORD")
 	dbname := os.Getenv("DB_NAME")
 
-	// 3. Monta a string de conexÃƒÂ£o (note que port agora usa %s pois ÃƒÂ© uma string)
 	psqlInfo := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
 		host, port, user, password, dbname)
 
@@ -82,7 +79,6 @@ func processarPacotes(db *sql.DB) {
 
 	var pacotesPendentes []Pacote
 
-	// Itera sobre as linhas retornadas pelo banco
 	for rows.Next() {
 		var p Pacote
 		if err := rows.Scan(&p.Id, &p.CodigoRastreio, &p.StatusAtual); err != nil {
@@ -92,13 +88,11 @@ func processarPacotes(db *sql.DB) {
 		pacotesPendentes = append(pacotesPendentes, p)
 	}
 
-	// Verifica se a iteraÃƒÂ§ÃƒÂ£o teve algum erro invisÃƒÂ­vel
 	if err := rows.Err(); err != nil {
 		log.Printf("Erro na iteraÃƒÂ§ÃƒÂ£o das linhas: %v\n", err)
 		return
 	}
 
-	// Imprime o resultado
 	if len(pacotesPendentes) == 0 {
 		fmt.Println("   -> Nenhum pacote pendente no momento.")
 		fmt.Println(strings.Repeat("-", 40))
@@ -108,20 +102,15 @@ func processarPacotes(db *sql.DB) {
 	fmt.Printf("   -> Atualizando %d pacote(s)...\n", len(pacotesPendentes))
 
 	for _, p := range pacotesPendentes {
-		// 1. Descobre o novo status
 		novoStatus, local := simularProximoPasso(p.StatusAtual)
 
-		// 2. Cria o evento e converte para JSON
 		novoEvento := Evento{
 			Data:   time.Now().Format(time.RFC3339), // Formato ISO 8601
 			Status: novoStatus,
 			Local:  local,
 		}
 
-		// Note que transformamos em um array (slice) de 1 item para facilitar a concatenaÃƒÂ§ÃƒÂ£o no SQL
 		eventoJSON, _ := json.Marshal([]Evento{novoEvento})
-
-		// 3. O UPDATE blindado e performÃƒÂ¡tico
 		updateQuery := `
 			UPDATE "Pacotes"
 			SET "StatusAtual" = $1,
