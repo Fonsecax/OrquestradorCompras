@@ -14,21 +14,17 @@ import (
 )
 
 func main() {
-	err := godotenv.Load()
-	if err != nil {
-		log.Println("Aviso: Arquivo .env nÃ£o encontrado. Usando variÃ¡veis de ambiente do SO.")
+	// Tenta carregar o .env caso esteja rodando local, mas ignora se falhar
+	// (no Docker ou Azure, as variÃ¡veis jÃ¡ virÃ£o do ambiente)
+	godotenv.Load()
+
+	connStr := os.Getenv("DATABASE_URL")
+	if connStr == "" {
+		log.Fatal("Erro: VariÃ¡vel DATABASE_URL nÃ£o foi encontrada no ambiente.")
 	}
 
-	host := os.Getenv("DB_HOST")
-	port := os.Getenv("DB_PORT")
-	user := os.Getenv("DB_USER")
-	password := os.Getenv("DB_PASSWORD")
-	dbname := os.Getenv("DB_NAME")
-
-	psqlInfo := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
-		host, port, user, password, dbname)
-
-	db, err := sql.Open("postgres", psqlInfo)
+	// A mÃ¡gica da conexÃ£o simplificada para a nuvem (com sslmode=require implÃ­cito na URL)
+	db, err := sql.Open("postgres", connStr)
 	if err != nil {
 		log.Fatalf("Erro ao abrir conexÃ£o: %v\n", err)
 	}
@@ -36,12 +32,13 @@ func main() {
 
 	err = db.Ping()
 	if err != nil {
-		log.Fatalf("Erro ao pingar o banco de dados: %v\n", err)
+		log.Fatalf("Erro ao pingar o banco de dados na nuvem: %v\n", err)
 	}
 
-	fmt.Println("Worker conectado ao PostgreSql com sucesso.")
-	fmt.Println("Iniciando a esteira de rastreio!")
+	fmt.Println("Updater conectado ao PostgreSQL (Neon) com sucesso.")
+	fmt.Println("Iniciando a esteira de atualizaÃ§Ã£o de rastreios!")
 
+	// Ticker para rodar a cada 10 segundos
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
 
@@ -65,10 +62,10 @@ type Evento struct {
 
 func processarPacotes(db *sql.DB) {
 	query := `
-		SELECT "Id", "CodigoRastreio", "StatusAtual" 
-		FROM "Pacotes" 
-		WHERE "StatusAtual" != 'Entregue'
-	`
+        SELECT "Id", "CodigoRastreio", "StatusAtual" 
+        FROM "Pacotes" 
+        WHERE "StatusAtual" != 'Entregue'
+    `
 
 	rows, err := db.Query(query)
 	if err != nil {
@@ -111,12 +108,14 @@ func processarPacotes(db *sql.DB) {
 		}
 
 		eventoJSON, _ := json.Marshal([]Evento{novoEvento})
+
+		// A atualizaÃ§Ã£o usando JSONB para adicionar o evento na array
 		updateQuery := `
-			UPDATE "Pacotes"
-			SET "StatusAtual" = $1,
-			    "HistoricoBruto" = COALESCE("HistoricoBruto"::jsonb, '[]'::jsonb) || $2::jsonb
-			WHERE "Id" = $3
-		`
+            UPDATE "Pacotes"
+            SET "StatusAtual" = $1,
+                "HistoricoBruto" = COALESCE("HistoricoBruto"::jsonb, '[]'::jsonb) || $2::jsonb
+            WHERE "Id" = $3
+        `
 
 		_, err := db.Exec(updateQuery, novoStatus, string(eventoJSON), p.Id)
 		if err != nil {
