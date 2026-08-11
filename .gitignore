@@ -29,3 +29,5 @@ Thumbs.db
 # .NET Extras (Logs de testes e configurações locais)
 TestResults/
 appsettings.Development.json
+credentials.json
+token.json
