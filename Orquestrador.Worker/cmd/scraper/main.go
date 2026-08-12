@@ -16,6 +16,38 @@ import (
 	"google.golang.org/api/option"
 )
 
+type LoginRequest struct {
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+type LoginResponse struct {
+	Token string `json:"token"` // Ajuste "token" para o nome exato do campo que sua API retorna
+}
+
+func obterTokenDaAPI(authUrl, email, senha string) string {
+	payload := LoginRequest{
+		Email:    email,
+		Password: senha,
+	}
+	jsonValue, _ := json.Marshal(payload)
+
+	resp, err := http.Post(authUrl, "application/json", bytes.NewBuffer(jsonValue))
+	if err != nil {
+		log.Fatalf("Erro ao tentar conectar no AuthController: %v", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != 200 {
+		log.Fatalf("Falha no login do Worker. Status Code: %d", resp.StatusCode)
+	}
+
+	var loginResp LoginResponse
+	json.NewDecoder(resp.Body).Decode(&loginResp)
+
+	return loginResp.Token
+}
+
 // Pede o token na web, salva e retorna o cliente HTTP
 func getClient(config *oauth2.Config) *http.Client {
 	tokFile := "cmd/scraper/token.json"
@@ -30,17 +62,16 @@ func getClient(config *oauth2.Config) *http.Client {
 // Abre o navegador e pede para o usuÃ¡rio colar o cÃ³digo de autorizaÃ§Ã£o
 func getTokenFromWeb(config *oauth2.Config) *oauth2.Token {
 	authURL := config.AuthCodeURL("state-token", oauth2.AccessTypeOffline)
-	fmt.Printf("VÃ¡ para o seguinte link no seu navegador, autorize o app e digite o "+
-		"cÃ³digo de autorizaÃ§Ã£o aqui: \n\n%v\n\nCÃ³digo: ", authURL)
+	fmt.Printf("VÃ¡ para o link no navegador, autorize e digite o cÃ³digo aqui: \n\n%v\n\nCÃ³digo: ", authURL)
 
 	var authCode string
 	if _, err := fmt.Scan(&authCode); err != nil {
-		log.Fatalf("NÃ£o foi possÃ­vel ler o cÃ³digo de autorizaÃ§Ã£o: %v", err)
+		log.Fatalf("NÃ£o foi possÃ­vel ler o cÃ³digo: %v", err)
 	}
 
 	tok, err := config.Exchange(context.TODO(), authCode)
 	if err != nil {
-		log.Fatalf("NÃ£o foi possÃ­vel recuperar o token da web: %v", err)
+		log.Fatalf("NÃ£o foi possÃ­vel recuperar o token: %v", err)
 	}
 	return tok
 }
@@ -59,16 +90,20 @@ func tokenFromFile(file string) (*oauth2.Token, error) {
 
 // Salva o token em um arquivo local para os prÃ³ximos acessos
 func saveToken(path string, token *oauth2.Token) {
-	fmt.Printf("Salvando o arquivo de credenciais em: %s\n", path)
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0600)
 	if err != nil {
-		log.Fatalf("NÃ£o foi possÃ­vel armazenar o token oauth: %v", err)
+		log.Fatalf("NÃ£o foi possÃ­vel armazenar o token: %v", err)
 	}
 	defer f.Close()
 	json.NewEncoder(f).Encode(token)
 }
 
 func main() {
+	authUrl := "http://localhost:5000/api/auth/login"
+	fmt.Println("Autenticando Worker na API C#...")
+	meuTokenJwt := obterTokenDaAPI(authUrl, "seu_usuario_real_aqui@teste.com", "REDACTED_PASSWORD")
+	fmt.Println("âœ… Token C# obtido com sucesso!")
+
 	ctx := context.Background()
 	b, err := os.ReadFile("cmd/scraper/credentials.json")
 	if err != nil {
@@ -77,18 +112,16 @@ func main() {
 
 	config, err := google.ConfigFromJSON(b, gmail.GmailReadonlyScope)
 	if err != nil {
-		log.Fatalf("NÃ£o foi possÃ­vel fazer o parse do arquivo para config: %v", err)
+		log.Fatalf("Erro ao fazer o parse das credenciais do Google: %v", err)
 	}
 
 	client := getClient(config)
-
 	srv, err := gmail.NewService(ctx, option.WithHTTPClient(client))
 	if err != nil {
-		log.Fatalf("NÃ£o foi possÃ­vel recuperar o cliente do Gmail: %v", err)
+		log.Fatalf("Erro ao recuperar o cliente do Gmail: %v", err)
 	}
 
-	fmt.Println("ConexÃ£o estabelecida! Varrendo a caixa de entrada...")
-
+	fmt.Println("Varrendo a caixa de entrada...")
 	padraoCorreios := regexp.MustCompile(`[A-Z]{2}[0-9]{9}[A-Z]{2}`)
 
 	user := "me"
@@ -99,19 +132,16 @@ func main() {
 	}
 
 	if len(r.Messages) == 0 {
-		fmt.Println("Nenhuma mensagem encontrada.")
+		fmt.Println("Nenhuma mensagem encontrada no Gmail.")
 		return
 	}
 
 	encontrouAlgum := false
-
-	// A URL da sua API em C# (VocÃª vai precisar ajustar a porta e a rota correta)
-	apiUrl := "http://localhost:5000/api/pacotes"
+	apiUrlPacotes := "http://localhost:5000/api/pacotes"
 
 	for _, m := range r.Messages {
 		msg, err := srv.Users.Messages.Get(user, m.Id).Do()
 		if err != nil {
-			log.Printf("Erro ao ler a mensagem %s: %v\n", m.Id, err)
 			continue
 		}
 
@@ -121,20 +151,32 @@ func main() {
 			fmt.Printf("\nðŸ“¦ ALERTA DE PACOTE! | CÃ³digo: %s | (Email ID: %s)\n", codigo, msg.Id)
 			encontrouAlgum = true
 
-			// Monta o corpo da requisiÃ§Ã£o em JSON (adapte as chaves conforme o seu modelo em C#)
 			payload := map[string]string{
 				"codigoRastreio": codigo,
+				"descricao":      "Capturado automaticamente via e-mail",
 			}
 			jsonValue, _ := json.Marshal(payload)
 
+			reqHttp, err := http.NewRequest("POST", apiUrlPacotes, bytes.NewBuffer(jsonValue))
+			if err != nil {
+				fmt.Printf("   âŒ Erro ao montar a requisiÃ§Ã£o HTTP: %v\n", err)
+				continue
+			}
+
+			reqHttp.Header.Set("Content-Type", "application/json")
+			reqHttp.Header.Set("Authorization", "Bearer "+meuTokenJwt)
+
 			fmt.Printf("   -> Enviando requisiÃ§Ã£o para o Orquestrador...\n")
-			resp, err := http.Post(apiUrl, "application/json", bytes.NewBuffer(jsonValue))
+			clientHttp := &http.Client{}
+			resp, err := clientHttp.Do(reqHttp)
 
 			if err != nil {
 				fmt.Printf("   âŒ Falha ao conectar com a API: %v\n", err)
 			} else {
 				if resp.StatusCode == 200 || resp.StatusCode == 201 {
-					fmt.Printf("   âœ… Sucesso! API retornou Status %d\n", resp.StatusCode)
+					fmt.Printf("   âœ… Sucesso! API salvou o pacote. Status: %d\n", resp.StatusCode)
+				} else if resp.StatusCode == 401 {
+					fmt.Printf("   â›” Acesso Negado (401)! O Token JWT Ã© invÃ¡lido ou expirou.\n")
 				} else {
 					fmt.Printf("   âš ï¸ API rejeitou o pacote. Status: %d\n", resp.StatusCode)
 				}
