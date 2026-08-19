@@ -3,27 +3,34 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Orquestrador | Rastreio</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <title>Orquestrador | Status Consultant</title>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="app-container">
-        <!-- Cabeçalho e Autenticação -->
-        <header class="header">
-            <h1>📦 Rastreio em Tempo Real</h1>
-            <div class="auth-box">
-                <input type="text" id="tokenInput" placeholder="Cole seu Token JWT aqui...">
-                <button id="btnAtualizar">Atualizar Dados</button>
-            </div>
+        <header class="topbar">
+            <div class="brand"><span class="brand-mark">OC</span><span>Orquestrador <small>STATUS CONSULTANT</small></span></div>
+            <div class="connection"><span id="connectionDot"></span><span id="connectionLabel">Aguardando conexão</span></div>
         </header>
 
-        <!-- Onde os pacotes vão aparecer -->
         <main>
-            <div id="loading" class="hidden">Buscando atualizações na esteira...</div>
-            <div id="pacotesContainer" class="grid-pacotes">
-                <!-- Os cards serão injetados aqui pelo JavaScript -->
-            </div>
+            <section class="hero">
+                <div>
+                    <p class="eyebrow">PAINEL DE ENTREGA</p>
+                    <h1>O caminho da sua compra,<br><em>em movimento.</em></h1>
+                    <p class="hero-copy">Acompanhe cada pacote e saiba quando ele estiver a caminho do seu endereço.</p>
+                </div>
+                <div class="auth-box">
+                    <label for="tokenInput">Token de acesso</label>
+                    <div class="auth-controls"><input type="password" id="tokenInput" placeholder="Cole seu token JWT"><button id="btnAtualizar">Conectar</button></div>
+                    <p id="lastUpdate">Nenhuma atualização recebida</p>
+                </div>
+            </section>
+            <div id="loading" class="loading hidden">Sincronizando movimentações...</div>
+            <section id="statsContainer" class="stats-grid" aria-live="polite"></section>
+            <section class="section-heading"><div><p class="eyebrow">RASTREAMENTOS</p><h2>Seus pacotes</h2></div><span id="packageCount"></span></section>
+            <div id="pacotesContainer" class="grid-pacotes"></div>
         </main>
     </div>
 

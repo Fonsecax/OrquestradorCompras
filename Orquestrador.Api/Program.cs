@@ -3,11 +3,16 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Orquestrador.Api.Data;
+using Orquestrador.Api.Services;
+using Orquestrador.Api.Services.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<IConsultorStatusService, ConsultorStatusService>();
+builder.Services.AddHostedService<RastreadorBackgroundService>();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 

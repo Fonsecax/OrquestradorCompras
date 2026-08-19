@@ -3,106 +3,100 @@ document.addEventListener('DOMContentLoaded', () => {
     const tokenInput = document.getElementById('tokenInput');
     const pacotesContainer = document.getElementById('pacotesContainer');
     const loading = document.getElementById('loading');
+    const statsContainer = document.getElementById('statsContainer');
+    const packageCount = document.getElementById('packageCount');
+    const lastUpdate = document.getElementById('lastUpdate');
+    const connectionDot = document.getElementById('connectionDot');
+    const connectionLabel = document.getElementById('connectionLabel');
+    let refreshTimer;
 
-    btnAtualizar.addEventListener('click', async () => {
+    tokenInput.value = localStorage.getItem('orquestradorToken') || '';
+    btnAtualizar.addEventListener('click', () => carregarDados(true));
+
+    async function carregarDados(mostrarEstado) {
         const token = tokenInput.value.trim();
-
         if (!token) {
-            alert('Por favor, cole o seu Token JWT no campo indicado.');
+            showError('Cole seu token JWT para conectar.');
             return;
         }
 
-        // Prepara a interface para o carregamento
-        loading.classList.remove('hidden');
-        pacotesContainer.innerHTML = '';
+        localStorage.setItem('orquestradorToken', token);
+        if (mostrarEstado) loading.classList.remove('hidden');
         btnAtualizar.disabled = true;
-        btnAtualizar.innerText = 'Buscando...';
+        btnAtualizar.innerText = 'Carregando...';
 
         try {
-            // Requisição para a nossa API C# (agora rodando na porta 5190 via contêiner ou local)
-            const response = await fetch('http://localhost:5190/api/pacotes', {
-                method: 'GET',
-                headers: {
-                    'Authorization': `Bearer ${token}`,
-                    'Content-Type': 'application/json'
-                }
+            const response = await fetch('http://localhost:5190/api/pacotes/status-consultor', {
+                headers: { 'Authorization': `Bearer ${token}` }
             });
-
-            if (!response.ok) {
-                throw new Error(`Falha na autenticação ou erro no servidor (Status: ${response.status})`);
-            }
-
-            const pacotes = await response.json();
-            renderizarPacotes(pacotes);
-
+            if (!response.ok) throw new Error(`Não foi possível carregar seus dados (${response.status}).`);
+            renderizarResumo(await response.json());
+            connectionDot.classList.add('online');
+            connectionLabel.innerText = 'Atualização automática ativa';
+            clearTimeout(refreshTimer);
+            refreshTimer = setTimeout(() => carregarDados(false), 10000);
         } catch (error) {
-            console.error(error);
-            alert(`Erro ao buscar dados: ${error.message}\n\nVerifique se o backend está rodando no Docker e se o CORS está devidamente liberado.`);
+            connectionDot.classList.remove('online');
+            connectionLabel.innerText = 'Falha na conexão';
+            showError(error.message);
         } finally {
-            // Restaura o estado original do botão e oculta o loading
             loading.classList.add('hidden');
             btnAtualizar.disabled = false;
-            btnAtualizar.innerText = 'Atualizar Dados';
+            btnAtualizar.innerText = 'Atualizar';
         }
-    });
+    }
+
+    function showError(message) {
+        statsContainer.innerHTML = `<div class="notice error">${message}</div>`;
+    }
+
+    function renderizarResumo(resumo) {
+        const stats = [
+            ['Total de pacotes', resumo.totalPacotes, 'em acompanhamento', 'total'],
+            ['A caminho', resumo.emTransito, 'em trânsito', 'transit'],
+            ['Chegando hoje', resumo.proximosDaEntrega, 'saiu para entrega', 'near'],
+            ['Entregues', resumo.entregues, 'finalizados', 'done']
+        ];
+        statsContainer.innerHTML = stats.map(([label, value, detail, type]) => `<article class="stat-card ${type}"><span>${label}</span><strong>${value}</strong><small>${detail}</small></article>`).join('');
+        lastUpdate.innerText = `Última leitura: ${new Date(resumo.atualizadoEm).toLocaleTimeString('pt-BR')}`;
+        packageCount.innerText = `${resumo.totalPacotes} ${resumo.totalPacotes === 1 ? 'pacote' : 'pacotes'}`;
+        renderizarPacotes(resumo.pacotes);
+    }
 
     function renderizarPacotes(pacotes) {
         if (!pacotes || pacotes.length === 0) {
-            pacotesContainer.innerHTML = '<p style="color: #6b7280;">Nenhuma encomenda encontrada no banco de dados.</p>';
+            pacotesContainer.innerHTML = '<div class="empty-state"><strong>Nenhum pacote por aqui.</strong><span>Quando uma compra entrar no sistema, ela aparecerá neste painel.</span></div>';
             return;
         }
 
-pacotes.forEach(pacote => {
-            // Cria o elemento do Card
+        pacotesContainer.innerHTML = '';
+        pacotes.forEach(pacote => {
             const card = document.createElement('div');
-            card.className = 'card';
-
-            // Verifica se está entregue para pintar a etiqueta de verde (usando a classe do CSS)
-            const statusClass = pacote.statusAtual.toLowerCase() === 'entregue' ? 'entregue' : '';
-
-            // Estrutura base do card
-            let html = `
-                <h3>${pacote.codigoRastreio}</h3>
-                <div class="status-badge ${statusClass}">${pacote.statusAtual}</div>
-                <div class="timeline">
-            `;
-
-            // Tratamento do JSON do Histórico Bruto
-            let historico = []; // A VARIÁVEL TEM QUE NASCER AQUI FORA!
-            
+            card.className = `card ${classeStatus(pacote.statusAtual)}`;
+            let html = `<div class="card-head"><div><p class="card-kicker">CÓDIGO DE RASTREIO</p><h3>${pacote.codigoRastreio}</h3></div><div class="status-badge">${pacote.statusAtual}</div></div><p class="description">${pacote.descricao || 'Compra sem descrição'}</p><div class="timeline">`;
+            let historico = [];
             try {
-                if (pacote.historicoBruto) {
-                    historico = typeof pacote.historicoBruto === 'string' 
-                        ? JSON.parse(pacote.historicoBruto) 
-                        : pacote.historicoBruto;
-                }
-            } catch (e) {
-                console.error(`Erro ao ler o histórico do pacote ${pacote.codigoRastreio}`, e);
-            }
+                if (pacote.historicoBruto) historico = typeof pacote.historicoBruto === 'string' ? JSON.parse(pacote.historicoBruto) : pacote.historicoBruto;
+            } catch (error) { console.error(`Erro ao ler o histórico do pacote ${pacote.codigoRastreio}`, error); }
 
-            // Preenchimento da Timeline
             if (historico.length === 0) {
-                html += `<p style="font-size: 0.875rem; color: #6b7280;">Aguardando movimentação na transportadora...</p>`;
+                html += '<p class="muted">Aguardando movimentação na transportadora...</p>';
             } else {
-                // Inverte a ordem do array para o evento mais recente aparecer no topo
-                historico.reverse().forEach(evento => {
-                    const dataFormatada = new Date(evento.data).toLocaleString('pt-BR');
-                    
-                    html += `
-                        <div class="evento">
-                            <div class="evento-data">${dataFormatada}</div>
-                            <div class="evento-status">${evento.status}</div>
-                            <div class="evento-local">${evento.local}</div>
-                        </div>
-                    `;
+                [...historico].reverse().forEach(evento => {
+                    html += `<div class="evento"><div class="evento-data">${new Date(evento.data).toLocaleString('pt-BR')}</div><div class="evento-status">${evento.status}</div><div class="evento-local">${evento.local}</div></div>`;
                 });
             }
-
-            html += `</div>`; // Fechamento da div .timeline
-            card.innerHTML = html;
-            
-            // Adiciona o card renderizado na tela
+            card.innerHTML = `${html}</div>`;
             pacotesContainer.appendChild(card);
         });
     }
+
+    function classeStatus(status) {
+        if (status === 'Entregue') return 'delivered';
+        if (status === 'Saiu para Entrega') return 'near-delivery';
+        if (status === 'Em Trânsito' || status === 'Objeto Postado') return 'moving';
+        return 'waiting';
+    }
+
+    if (tokenInput.value) carregarDados(false);
 });
