@@ -11,9 +11,6 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
 builder.Services.AddControllers();
-// A API usa JWT e nÃ£o depende de cookies; nÃ£o persista chaves locais em um
-// container efÃªmero nem em disco sem criptografia.
-builder.Services.AddDataProtection().UseEphemeralDataProtectionProvider();
 
 var jwtSettings = builder.Configuration.GetSection("Jwt");
 var jwtKey = jwtSettings["Key"];
