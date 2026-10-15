@@ -27,14 +27,13 @@ namespace Orquestrador.Api.Controllers
         [HttpGet]
         public async Task<ActionResult<IEnumerable<Usuario>>> GetUsuarios()
         {
-            var id = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
-            if (!Guid.TryParse(id, out var usuarioId)) return Unauthorized();
-            var usuario = await _context.Usuarios.AsNoTracking().Where(u => u.Id == usuarioId).Select(u => new { u.Id, u.Nome, u.Email, u.DataCriacao, u.Ativo }).ToListAsync();
-            return Ok(usuario);
+            var claim = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (!Guid.TryParse(claim, out var id)) return Unauthorized();
+            return Ok(await _context.Usuarios.AsNoTracking().Where(u => u.Id == id)
+                .Select(u => new { u.Id, u.Nome, u.Email, u.DataCriacao, u.Ativo }).ToListAsync());
         }
 
         [HttpPost]
-        public IActionResult CreateUsuario() => StatusCode(StatusCodes.Status501NotImplemented,
-            "Cadastro pÃºblico desativado atÃ© que a autenticaÃ§Ã£o com senha ou OAuth seja implementada.");
+        public IActionResult CreateUsuario() => StatusCode(501, "Cadastro pÃºblico desativado atÃ© implementar OAuth ou senha com hash.");
     }
 }

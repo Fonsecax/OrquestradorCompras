@@ -6,6 +6,7 @@ using Orquestrador.Api.Data;
 using Orquestrador.Api.DTOs.Requests;
 using Orquestrador.Api.DTOs.Responses;
 using Orquestrador.Api.Models;
+using Orquestrador.Api.Services.Interfaces;
 
 namespace Orquestrador.Api.Controllers
 {
@@ -15,7 +16,22 @@ namespace Orquestrador.Api.Controllers
     public class PacotesController : ControllerBase
     {
         private readonly AppDbContext _context;
-        public PacotesController(AppDbContext context) => _context = context;
+        private readonly IConsultorStatusService _consultorStatusService;
+
+        public PacotesController(AppDbContext context, IConsultorStatusService consultorStatusService) 
+        {
+            _context = context;
+            _consultorStatusService = consultorStatusService;
+        }
+
+        [HttpGet("status-consultor")]
+        public async Task<ActionResult<StatusConsultorResponse>> ObterStatusConsultor()
+        {
+            var resumo = await _consultorStatusService.ObterResumoAsync(User);
+            return resumo is null
+                ? Unauthorized("Token invÃ¡lido ou expirado.")
+                : Ok(resumo);
+        }
 
         [HttpPost]
         public async Task<ActionResult<PacoteResponse>> CriarPacote([FromBody] PacoteRequest request)
@@ -25,8 +41,7 @@ namespace Orquestrador.Api.Controllers
             if (string.IsNullOrEmpty(nameIdentifierClaim))
                 return Unauthorized("Token invÃ¡lido ou sem identificaÃ§Ã£o de usuÃ¡rio.");
 
-            if (!Guid.TryParse(nameIdentifierClaim, out var usuarioIdLogado))
-                return Unauthorized("IdentificaÃ§Ã£o de usuÃ¡rio invÃ¡lida.");
+            var usuarioIdLogado = Guid.Parse(nameIdentifierClaim);
 
             var pacote = new Pacote
             {
@@ -60,8 +75,7 @@ namespace Orquestrador.Api.Controllers
             if (string.IsNullOrEmpty(nameIdentifierClaim))
                 return Unauthorized("Token invÃ¡lido ou expirado.");
 
-            if (!Guid.TryParse(nameIdentifierClaim, out var usuarioIdLogado))
-                return Unauthorized("IdentificaÃ§Ã£o de usuÃ¡rio invÃ¡lida.");
+            var usuarioIdLogado = Guid.Parse(nameIdentifierClaim);
 
             var pacotes = await _context.Pacotes
                 .Where(p => p.UsuarioId == usuarioIdLogado)

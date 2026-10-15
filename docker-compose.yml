@@ -26,6 +26,8 @@ services:
       - Cors__AllowedOrigins=${CORS_ALLOWED_ORIGINS:-http://localhost:8080}
       - Auth__AllowDemoLogin=${ALLOW_DEMO_LOGIN:-false}
       - Security__UseHttpsRedirection=false
+      - LinkTrack__User=${LINKTRACK_USER:-}
+      - LinkTrack__Token=${LINKTRACK_TOKEN:-}
     depends_on:
       - db
 
@@ -36,7 +38,7 @@ services:
     environment:
       - DATABASE_URL=postgresql://admin:${DB_PASSWORD:?DB_PASSWORD must be set}@db:5432/TrackingDb?sslmode=disable
     depends_on:
-      - api
+      - db
 
 volumes:
   pgdata:

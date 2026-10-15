@@ -5,17 +5,22 @@ using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.RateLimiting;
 using System.Threading.RateLimiting;
 using Orquestrador.Api.Data;
+using Orquestrador.Api.Services;
+using Orquestrador.Api.Services.Interfaces;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddHttpClient();
+builder.Services.AddScoped<IConsultorStatusService, ConsultorStatusService>();
+builder.Services.AddHostedService<RastreadorBackgroundService>();
 builder.Services.AddControllers();
 
 var jwtSettings = builder.Configuration.GetSection("Jwt");
 var jwtKey = jwtSettings["Key"];
 if (string.IsNullOrWhiteSpace(jwtKey) || jwtKey.Length < 32)
-    throw new InvalidOperationException("JWT:Key deve ser configurada e ter pelo menos 32 caracteres.");
+    throw new InvalidOperationException("JWT:Key deve ter pelo menos 32 caracteres.");
 var key = Encoding.UTF8.GetBytes(jwtKey);
 
 builder.Services.AddAuthentication(options =>
@@ -42,8 +47,7 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddCors(options =>
 {
-    var origins = builder.Configuration["Cors:AllowedOrigins"]?
-        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? Array.Empty<string>();
+    var origins = builder.Configuration["Cors:AllowedOrigins"]?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? Array.Empty<string>();
     options.AddPolicy("Frontend", policy =>
     {
         policy.WithOrigins(origins).AllowAnyHeader().AllowAnyMethod();
