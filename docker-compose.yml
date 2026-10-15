@@ -25,6 +25,7 @@ services:
       - Jwt__Audience=${JWT_AUDIENCE:-OrquestradorApp}
       - Cors__AllowedOrigins=${CORS_ALLOWED_ORIGINS:-http://localhost:8080}
       - Auth__AllowDemoLogin=${ALLOW_DEMO_LOGIN:-false}
+      - Security__UseHttpsRedirection=false
     depends_on:
       - db
 

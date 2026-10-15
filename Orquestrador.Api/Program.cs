@@ -63,7 +63,8 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
-app.UseHttpsRedirection();
+if (builder.Configuration.GetValue("Security:UseHttpsRedirection", !app.Environment.IsDevelopment()))
+    app.UseHttpsRedirection();
 app.Use(async (context, next) =>
 {
     context.Response.Headers["X-Content-Type-Options"] = "nosniff";
