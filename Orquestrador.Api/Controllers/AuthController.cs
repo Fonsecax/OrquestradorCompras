@@ -2,6 +2,7 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Orquestrador.Api.Data;
@@ -22,11 +23,19 @@ namespace Orquestrador.Api.Controllers
         }
 
         [HttpPost("login")]
+        [EnableRateLimiting("auth")]
         public async Task<IActionResult> Login([FromBody] string email)
         {
+            if (!_configuration.GetValue<bool>("Auth:AllowDemoLogin"))
+                return StatusCode(StatusCodes.Status501NotImplemented,
+                    "O login de demonstraÃ§Ã£o estÃ¡ desativado. Configure um provedor de identidade antes de usar em produÃ§Ã£o.");
+
+            if (string.IsNullOrWhiteSpace(email) || email.Length > 150)
+                return Unauthorized("Credenciais invÃ¡lidas.");
+
             // Busca o usuÃ¡rio no banco pelo e-mail
             var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Email == email);
-            if (usuario == null) return NotFound("UsuÃ¡rio nÃ£o encontrado.");
+            if (usuario == null) return Unauthorized("Credenciais invÃ¡lidas.");
 
             // Configura as informaÃ§Ãµes que vÃ£o dentro do Token
             var tokenHandler = new JwtSecurityTokenHandler();

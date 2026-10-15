@@ -8,11 +8,13 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Orquestrador.Api.Data;
 using Orquestrador.Api.Models;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Orquestrador.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
+    [Authorize]
     public class UsuariosController : ControllerBase
     {
         private readonly AppDbContext _context;
@@ -25,24 +27,14 @@ namespace Orquestrador.Api.Controllers
         [HttpGet]
         public async Task<ActionResult<IEnumerable<Usuario>>> GetUsuarios()
         {
-            return await _context.Usuarios.ToListAsync();
+            var id = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+            if (!Guid.TryParse(id, out var usuarioId)) return Unauthorized();
+            var usuario = await _context.Usuarios.AsNoTracking().Where(u => u.Id == usuarioId).Select(u => new { u.Id, u.Nome, u.Email, u.DataCriacao, u.Ativo }).ToListAsync();
+            return Ok(usuario);
         }
 
         [HttpPost]
-        public async Task<ActionResult<Usuario>> CreateUsuario(Usuario usuario)
-        {
-            _context.Usuarios.Add(usuario);
-            
-            try
-            {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateException)
-            {
-                return BadRequest("JÃ¡ existe um usuÃ¡rio cadastrado com este e-mail.");
-            }
-
-            return CreatedAtAction(nameof(GetUsuarios), new { id = usuario.Id }, usuario);
-        }
+        public IActionResult CreateUsuario() => StatusCode(StatusCodes.Status501NotImplemented,
+            "Cadastro pÃºblico desativado atÃ© que a autenticaÃ§Ã£o com senha ou OAuth seja implementada.");
     }
 }

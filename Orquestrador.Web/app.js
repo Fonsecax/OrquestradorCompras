@@ -52,7 +52,7 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
 
-pacotes.forEach(pacote => {
+        pacotes.forEach(pacote => {
             // Cria o elemento do Card
             const card = document.createElement('div');
             card.className = 'card';
@@ -61,11 +61,15 @@ pacotes.forEach(pacote => {
             const statusClass = pacote.statusAtual.toLowerCase() === 'entregue' ? 'entregue' : '';
 
             // Estrutura base do card
-            let html = `
-                <h3>${pacote.codigoRastreio}</h3>
-                <div class="status-badge ${statusClass}">${pacote.statusAtual}</div>
-                <div class="timeline">
-            `;
+            const title = document.createElement('h3');
+            title.textContent = pacote.codigoRastreio || 'Sem código';
+            card.appendChild(title);
+            const badge = document.createElement('div');
+            badge.className = `status-badge ${statusClass}`;
+            badge.textContent = pacote.statusAtual || 'Status desconhecido';
+            card.appendChild(badge);
+            const timeline = document.createElement('div');
+            timeline.className = 'timeline';
 
             // Tratamento do JSON do Histórico Bruto
             let historico = []; // A VARIÁVEL TEM QUE NASCER AQUI FORA!
@@ -82,24 +86,31 @@ pacotes.forEach(pacote => {
 
             // Preenchimento da Timeline
             if (historico.length === 0) {
-                html += `<p style="font-size: 0.875rem; color: #6b7280;">Aguardando movimentação na transportadora...</p>`;
+                const empty = document.createElement('p');
+                empty.style.cssText = 'font-size: 0.875rem; color: #6b7280;';
+                empty.textContent = 'Aguardando movimentação na transportadora...';
+                timeline.appendChild(empty);
             } else {
                 // Inverte a ordem do array para o evento mais recente aparecer no topo
-                historico.reverse().forEach(evento => {
+                [...historico].reverse().forEach(evento => {
                     const dataFormatada = new Date(evento.data).toLocaleString('pt-BR');
-                    
-                    html += `
-                        <div class="evento">
-                            <div class="evento-data">${dataFormatada}</div>
-                            <div class="evento-status">${evento.status}</div>
-                            <div class="evento-local">${evento.local}</div>
-                        </div>
-                    `;
+                    const event = document.createElement('div');
+                    event.className = 'evento';
+                    const date = document.createElement('div');
+                    date.className = 'evento-data';
+                    date.textContent = dataFormatada;
+                    const status = document.createElement('div');
+                    status.className = 'evento-status';
+                    status.textContent = evento.status || 'Status desconhecido';
+                    const local = document.createElement('div');
+                    local.className = 'evento-local';
+                    local.textContent = evento.local || 'Local não informado';
+                    event.append(date, status, local);
+                    timeline.appendChild(event);
                 });
             }
 
-            html += `</div>`; // Fechamento da div .timeline
-            card.innerHTML = html;
+            card.appendChild(timeline);
             
             // Adiciona o card renderizado na tela
             pacotesContainer.appendChild(card);

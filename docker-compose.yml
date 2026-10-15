@@ -6,10 +6,10 @@ services:
     container_name: tracking_db
     environment:
       POSTGRES_USER: admin
-      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
       POSTGRES_DB: TrackingDb
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
 
@@ -18,13 +18,15 @@ services:
       context: ./Orquestrador.Api
     container_name: tracking_api
     ports:
-      - "5190:8080" # O .NET 8 roda na porta 8080 dentro do container
+      - "127.0.0.1:5190:8080"
     environment:
       # Sobrescreve a connection string do appsettings.json apontando para o 'db'
-      - ConnectionStrings__DefaultConnection=Host=db;Port=5432;Database=TrackingDb;Username=admin;Password=REDACTED_PASSWORD
-      - JwtSettings__Key=${JWT_KEY}
-      - JwtSettings__Issuer=OrquestradorAuth
-      - JwtSettings__Audience=OrquestradorApp
+      - ConnectionStrings__DefaultConnection=Host=db;Port=5432;Database=TrackingDb;Username=admin;Password=${DB_PASSWORD:?DB_PASSWORD must be set}
+      - Jwt__Key=${JWT_KEY:?JWT_KEY must be set}
+      - Jwt__Issuer=${JWT_ISSUER:-OrquestradorAuth}
+      - Jwt__Audience=${JWT_AUDIENCE:-OrquestradorApp}
+      - Cors__AllowedOrigins=${CORS_ALLOWED_ORIGINS:-http://localhost:8080}
+      - Auth__AllowDemoLogin=${ALLOW_DEMO_LOGIN:-false}
     depends_on:
       - db
 
@@ -33,14 +35,9 @@ services:
       context: ./Orquestrador.Worker
     container_name: tracking_worker
     environment:
-      # Sobrescreve o arquivo .env apontando para o 'db'
-      - DB_HOST=db
-      - DB_PORT=5432
-      - DB_USER=admin
-      - DB_PASSWORD=${DB_PASSWORD}
-      - DB_NAME=TrackingDb
+      - DATABASE_URL=postgresql://admin:${DB_PASSWORD:?DB_PASSWORD must be set}@db:5432/TrackingDb?sslmode=disable
     depends_on:
-      - db
+      - api
 
 volumes:
   pgdata:

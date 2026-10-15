@@ -29,3 +29,13 @@ Thumbs.db
 # .NET Extras (Logs de testes e configurações locais)
 TestResults/
 appsettings.Development.json
+
+# Segredos e arquivos locais
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+secrets.json
+appsettings.Local.json

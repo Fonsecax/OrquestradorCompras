@@ -19,16 +19,12 @@ func main() {
 		log.Println("Aviso: Arquivo .env nÃƒÂ£o encontrado. Usando variÃƒÂ¡veis de ambiente do SO.")
 	}
 
-	host := os.Getenv("DB_HOST")
-	port := os.Getenv("DB_PORT")
-	user := os.Getenv("DB_USER")
-	password := os.Getenv("DB_PASSWORD")
-	dbname := os.Getenv("DB_NAME")
+	connStr := os.Getenv("DATABASE_URL")
+	if connStr == "" {
+		log.Fatal("Erro: VariÃƒÂ¡vel DATABASE_URL nÃƒÂ£o foi encontrada.")
+	}
 
-	psqlInfo := fmt.Sprintf("host=%s port=%s user=%s password=%s dbname=%s sslmode=disable",
-		host, port, user, password, dbname)
-
-	db, err := sql.Open("postgres", psqlInfo)
+	db, err := sql.Open("postgres", connStr)
 	if err != nil {
 		log.Fatalf("Erro ao abrir conexÃƒÂ£o: %v\n", err)
 	}
