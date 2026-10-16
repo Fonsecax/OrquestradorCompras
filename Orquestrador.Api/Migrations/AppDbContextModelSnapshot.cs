@@ -180,7 +180,7 @@ namespace Orquestrador.Api.Migrations
 
                     b.HasIndex("CompraId");
 
-                    b.HasIndex("UsuarioId");
+                    b.HasIndex("UsuarioId", "CodigoRastreio");
 
                     b.ToTable("Pacotes");
                 });

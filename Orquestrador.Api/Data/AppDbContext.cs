@@ -30,6 +30,8 @@ namespace Orquestrador.Api.Data
                 .HasForeignKey(p => p.CompraId).OnDelete(DeleteBehavior.SetNull);
             modelBuilder.Entity<MensagemEmail>()
                 .HasIndex(m => new { m.UsuarioId, m.ExternalId }).IsUnique();
+            modelBuilder.Entity<Pacote>()
+                .HasIndex(p => new { p.UsuarioId, p.CodigoRastreio });
         }
     }
 }

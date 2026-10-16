@@ -41,7 +41,8 @@ namespace Orquestrador.Api.Controllers
             if (string.IsNullOrEmpty(nameIdentifierClaim))
                 return Unauthorized("Token invÃ¡lido ou sem identificaÃ§Ã£o de usuÃ¡rio.");
 
-            var usuarioIdLogado = Guid.Parse(nameIdentifierClaim);
+            if (!Guid.TryParse(nameIdentifierClaim, out var usuarioIdLogado))
+                return Unauthorized("Identificação de usuário inválida.");
 
             var pacote = new Pacote
             {
@@ -75,7 +76,8 @@ namespace Orquestrador.Api.Controllers
             if (string.IsNullOrEmpty(nameIdentifierClaim))
                 return Unauthorized("Token invÃ¡lido ou expirado.");
 
-            var usuarioIdLogado = Guid.Parse(nameIdentifierClaim);
+            if (!Guid.TryParse(nameIdentifierClaim, out var usuarioIdLogado))
+                return Unauthorized("Identificação de usuário inválida.");
 
             var pacotes = await _context.Pacotes
                 .Where(p => p.UsuarioId == usuarioIdLogado)
