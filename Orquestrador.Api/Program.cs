@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using System.Threading.RateLimiting;
 using Orquestrador.Api.Data;
 using Orquestrador.Api.Services;
@@ -47,9 +48,10 @@ builder.Services.AddAuthentication(options =>
     };
 });
 
-// Nenhum fluxo de cookie/antiforgery usa persistência de chaves neste serviço.
-builder.Services.AddSingleton<IDataProtectionProvider>(
-    new EphemeralDataProtectionProvider(LoggerFactory.Create(_ => { })));
+// A API usa JWT, portanto não precisa persistir chaves de cookies/antiforgery.
+builder.Services.AddDataProtection();
+builder.Services.Replace(ServiceDescriptor.Singleton<IDataProtectionProvider>(
+    new EphemeralDataProtectionProvider(LoggerFactory.Create(_ => { }))));
 
 builder.Services.AddCors(options =>
 {
