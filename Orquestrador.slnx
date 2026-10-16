@@ -1,3 +1,4 @@
 <Solution>
   <Project Path="Orquestrador.Api/Orquestrador.Api.csproj" />
+  <Project Path="Orquestrador.Api.Tests/Orquestrador.Api.Tests.csproj" />
 </Solution>
