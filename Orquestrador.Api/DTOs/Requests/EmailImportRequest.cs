@@ -11,4 +11,5 @@ public sealed class EmailImportRequest
     [Required, MaxLength(50)] public string CodigoRastreio { get; set; } = string.Empty;
     [Required, MaxLength(120)] public string Loja { get; set; } = "Não identificada";
     [MaxLength(100)] public string? Descricao { get; set; }
+    [MaxLength(80)] public string Tipo { get; set; } = "Envio";
 }

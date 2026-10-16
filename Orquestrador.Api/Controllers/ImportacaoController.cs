@@ -25,7 +25,7 @@ public sealed class ImportacaoController : ControllerBase
             return Ok(new { Imported = false, Reason = "Mensagem já processada." });
 
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
-        var message = new MensagemEmail { UsuarioId = userId, ExternalId = externalId, Remetente = request.Remetente, Assunto = request.Assunto, RecebidaEm = request.RecebidaEm, Tipo = "Envio" };
+        var message = new MensagemEmail { UsuarioId = userId, ExternalId = externalId, Remetente = request.Remetente, Assunto = request.Assunto, RecebidaEm = request.RecebidaEm, Tipo = request.Tipo.Trim() };
         var purchase = await _context.Compras.FirstOrDefaultAsync(c => c.UsuarioId == userId && c.IdentificadorExterno == externalId, cancellationToken);
         if (purchase is null)
         {

@@ -8,7 +8,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"regexp"
 	"strings"
 
 	"golang.org/x/oauth2"
@@ -101,19 +100,25 @@ func saveToken(path string, token *oauth2.Token) {
 
 func headerValue(msg *gmail.Message, name string) string {
 	for _, header := range msg.Payload.Headers {
-		if strings.EqualFold(header.Name, name) { return header.Value }
+		if strings.EqualFold(header.Name, name) {
+			return header.Value
+		}
 	}
 	return ""
 }
 
 func main() {
 	apiBaseUrl := os.Getenv("ORQUESTRADOR_API_URL")
-	if apiBaseUrl == "" { apiBaseUrl = "http://localhost:5190" }
+	if apiBaseUrl == "" {
+		apiBaseUrl = "http://localhost:5190"
+	}
 	authUrl := apiBaseUrl + "/api/auth/login"
 	fmt.Println("Autenticando Worker na API C#...")
 	email := os.Getenv("ORQUESTRADOR_EMAIL")
 	senha := os.Getenv("ORQUESTRADOR_PASSWORD")
-	if email == "" || senha == "" { log.Fatal("ORQUESTRADOR_EMAIL e ORQUESTRADOR_PASSWORD devem ser configurados") }
+	if email == "" || senha == "" {
+		log.Fatal("ORQUESTRADOR_EMAIL e ORQUESTRADOR_PASSWORD devem ser configurados")
+	}
 	meuTokenJwt := obterTokenDaAPI(authUrl, email, senha)
 	fmt.Println("âœ… Token C# obtido com sucesso!")
 
@@ -135,10 +140,8 @@ func main() {
 	}
 
 	fmt.Println("Varrendo a caixa de entrada...")
-	padraoCorreios := regexp.MustCompile(`[A-Z]{2}[0-9]{9}[A-Z]{2}`)
-
 	user := "me"
-	req := srv.Users.Messages.List(user).MaxResults(10)
+	req := srv.Users.Messages.List(user).Q("newer_than:30d (pedido OR envio OR entrega OR rastreio OR compra)").MaxResults(50)
 	r, err := req.Do()
 	if err != nil {
 		log.Fatalf("Erro ao buscar mensagens: %v", err)
@@ -158,19 +161,23 @@ func main() {
 			continue
 		}
 
-		codigo := padraoCorreios.FindString(msg.Snippet)
+		assunto := headerValue(msg, "Subject")
+		remetente := headerValue(msg, "From")
+		classificacao := ClassifyEmail(assunto, msg.Snippet, remetente)
+		codigo := ExtractTrackingCode(msg.Snippet + " " + assunto)
 
-		if codigo != "" {
+		if codigo != "" && (classificacao == EmailShipping || classificacao == EmailDelivery) {
 			fmt.Printf("\nðŸ“¦ ALERTA DE PACOTE! | CÃ³digo: %s | (Email ID: %s)\n", codigo, msg.Id)
 			encontrouAlgum = true
 
 			payload := map[string]string{
-				"externalId": msg.Id,
-				"remetente": headerValue(msg, "From"),
-				"assunto": headerValue(msg, "Subject"),
+				"externalId":     msg.Id,
+				"remetente":      remetente,
+				"assunto":        assunto,
 				"codigoRastreio": codigo,
-				"loja": headerValue(msg, "From"),
+				"loja":           remetente,
 				"descricao":      "Capturado automaticamente via e-mail",
+				"tipo":           string(classificacao),
 			}
 			jsonValue, _ := json.Marshal(payload)
 
