@@ -10,4 +10,6 @@ RUN go build -o worker main.go
 FROM alpine:latest
 WORKDIR /app
 COPY --from=builder /app/worker .
+RUN addgroup -S app && adduser -S app -G app
+USER app
 ENTRYPOINT ["./worker"]
