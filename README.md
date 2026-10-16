@@ -69,6 +69,7 @@ go run ./cmd/updater
 ```
 
 O scraper exige credenciais OAuth locais. Nunca versione `credentials.json`, `token.json`, senhas ou tokens.
+No Compose, o cursor incremental do scraper fica no volume Docker `workerstate`, permitindo consultar apenas mensagens posteriores à última sincronização concluída.
 
 ## Configuração
 
@@ -82,6 +83,7 @@ O scraper exige credenciais OAuth locais. Nunca versione `credentials.json`, `to
 | `EMAIL_INGESTION_USER_ID` | usuário dono da caixa de e-mail importada |
 | `LINKTRACK_USER` / `LINKTRACK_TOKEN` | serviço externo de rastreio |
 | `ORQUESTRADOR_API_URL` | URL da API usada pelo scraper |
+| `ORQUESTRADOR_SYNC_STATE_PATH` | arquivo persistido com o cursor da última sincronização do Gmail |
 
 Veja [SECURITY.md](SECURITY.md) antes de configurar integrações.
 
