@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore Orquestrador.slnx
+      - run: dotnet build Orquestrador.Api/Orquestrador.Api.csproj --no-restore --configuration Release
+      - run: dotnet test Orquestrador.Api.Tests/Orquestrador.Api.Tests.csproj --no-restore --configuration Release
+
+  worker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.x'
+      - run: go test ./...
+        working-directory: Orquestrador.Worker

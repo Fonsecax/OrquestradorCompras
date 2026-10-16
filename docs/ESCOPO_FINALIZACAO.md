@@ -12,22 +12,24 @@ O rastreio de pacotes é uma parte do produto, não o produto inteiro.
 
 ## 2. Estado atual identificado
 
-### Já existe
+### Já existe e está validado
 
 - API em ASP.NET Core com Entity Framework e PostgreSQL.
 - Entidades de usuário e pacote, migrations e endpoints básicos.
-- JWT simples para autenticação.
+- Cadastro/login com JWT e senha PBKDF2-SHA512.
 - Worker em Go que atualiza status periodicamente.
-- Interface web estática que lista pacotes e histórico.
+- Interface web estática com cadastro, login, compras e histórico de pacotes.
+- Importação idempotente de e-mails por chave de integração, incluindo proteção contra concorrência.
+- Testes automatizados de senha e ingestão, além de CI para API e worker.
 - Dockerfiles e `docker-compose` para API, worker e banco.
 
-### O que ainda é protótipo
+### O que ainda está em evolução
 
-- O login aceita apenas um e-mail e não comprova identidade.
-- O worker simula evolução de status; não consulta transportadoras nem processa e-mails.
-- “Pacote” está sendo usado como sinônimo de compra, sem modelar loja, itens, valor, pagamento ou pedido.
+- A integração Gmail ainda usa execução local com OAuth; falta sincronização incremental persistida e revogação pela interface.
+- O worker atualiza rastreios conforme os serviços configurados, mas ainda precisa de observabilidade e backoff mais completo.
+- Itens e detalhes avançados de pedido ainda precisam ser expandidos na interface.
 - O histórico é um JSON bruto, sem contrato de domínio ou auditoria.
-- A interface exige colar um JWT manualmente.
+- A interface já autentica sem colagem manual de JWT.
 
 ## 3. Riscos imediatos — corrigir antes de publicar
 
@@ -39,7 +41,7 @@ O rastreio de pacotes é uma parte do produto, não o produto inteiro.
 6. **Corrigir o login.** Criar cadastro/login com senha armazenada com hash ou, preferencialmente para a integração de e-mail, OAuth 2.0 com PKCE.
 7. **Não expor usuários.** O endpoint `GET /api/Usuarios` está público e retorna dados pessoais.
 8. **Tratar claims inválidas.** Usar `Guid.TryParse` em vez de `Guid.Parse` nos controllers.
-9. **Investigar o alerta de dependência** do pacote `Microsoft.OpenApi` reportado no build.
+9. **Revisar dependências periodicamente.** O build atual está sem avisos; a versão do provider PostgreSQL está alinhada ao EF Core suportado.
 
 ## 4. Modelo de domínio alvo
 
