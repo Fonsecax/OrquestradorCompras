@@ -14,10 +14,8 @@ import (
 )
 
 func main() {
-	err := godotenv.Load()
-	if err != nil {
-		log.Println("Aviso: Arquivo .env nÃƒÂ£o encontrado. Usando variÃƒÂ¡veis de ambiente do SO.")
-	}
+	// Em desenvolvimento, carrega .env; em containers, usa as variáveis injetadas pelo Compose.
+	_ = godotenv.Load()
 
 	connStr := os.Getenv("DATABASE_URL")
 	if connStr == "" {
