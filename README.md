@@ -90,6 +90,7 @@ Veja [SECURITY.md](SECURITY.md) antes de configurar integrações.
 - `POST /api/auth/register`
 - `GET /api/usuarios`
 - `DELETE /api/usuarios/me`
+- `GET /api/usuarios/me/export`
 - `GET /api/compras`
 - `GET /api/compras/{id}`
 - `POST /api/compras`

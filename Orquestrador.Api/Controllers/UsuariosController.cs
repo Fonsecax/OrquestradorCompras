@@ -32,6 +32,39 @@ namespace Orquestrador.Api.Controllers
                 .Select(u => new { u.Id, u.Nome, u.Email, u.DataCriacao, u.Ativo }).ToListAsync());
         }
 
+        [HttpGet("me/export")]
+        public async Task<IActionResult> ExportarMeusDados(CancellationToken cancellationToken)
+        {
+            var claim = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!Guid.TryParse(claim, out var userId)) return Unauthorized();
+
+            var user = await _context.Usuarios.AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => new { u.Id, u.Nome, u.Email, u.DataCriacao, u.Ativo })
+                .SingleOrDefaultAsync(cancellationToken);
+            if (user is null) return NotFound();
+
+            var purchases = await _context.Compras.AsNoTracking()
+                .Where(c => c.UsuarioId == userId)
+                .Select(c => new
+                {
+                    c.Id, c.Loja, c.IdentificadorExterno, c.Status, c.Total, c.Moeda,
+                    c.DataCompra, c.DataCriacao,
+                    Itens = c.Itens.Select(i => new { i.Id, i.Nome, i.Quantidade, i.PrecoUnitario, i.ImagemUrl }),
+                    Pacotes = c.Pacotes.Select(p => new { p.Id, p.CodigoRastreio, p.Descricao, p.StatusAtual, p.DataCriacao, p.DataAtualizacao })
+                }).ToListAsync(cancellationToken);
+            var packages = await _context.Pacotes.AsNoTracking()
+                .Where(p => p.UsuarioId == userId && p.CompraId == null)
+                .Select(p => new { p.Id, p.CodigoRastreio, p.Descricao, p.StatusAtual, p.DataCriacao, p.DataAtualizacao })
+                .ToListAsync(cancellationToken);
+            var messages = await _context.MensagensEmail.AsNoTracking()
+                .Where(m => m.UsuarioId == userId)
+                .Select(m => new { m.Id, m.ExternalId, m.Remetente, m.Assunto, m.RecebidaEm, m.Tipo, m.ProcessadaEm })
+                .ToListAsync(cancellationToken);
+
+            return Ok(new { ExportedAt = DateTime.UtcNow, User = user, Purchases = purchases, UnlinkedPackages = packages, EmailMessages = messages });
+        }
+
         [HttpDelete("me")]
         public async Task<IActionResult> DeleteMinhaConta(CancellationToken cancellationToken)
         {
