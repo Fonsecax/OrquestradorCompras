@@ -47,6 +47,25 @@ public sealed class ImportacaoControllerTests
         Assert.Empty(context.MensagensEmail);
     }
 
+    [Fact]
+    public async Task ImportarEmail_LinksDifferentMessagesToSameTrackedPurchase()
+    {
+        await using var context = CreateContext();
+        var userId = Guid.NewGuid();
+        var controller = CreateController(context, "integration-secret", userId);
+        var firstRequest = NewRequest("message-3");
+        var secondRequest = NewRequest("message-4");
+        secondRequest.Tipo = "Entrega";
+
+        await controller.ImportarEmail(firstRequest, CancellationToken.None);
+        var result = Assert.IsType<OkObjectResult>(await controller.ImportarEmail(secondRequest, CancellationToken.None));
+
+        Assert.True((bool)result.Value!.GetType().GetProperty("Imported")!.GetValue(result.Value)!);
+        Assert.Equal(1, await context.Compras.CountAsync());
+        Assert.Equal(2, await context.MensagensEmail.CountAsync());
+        Assert.Equal(1, await context.Pacotes.CountAsync());
+    }
+
     private static ImportacaoController CreateController(AppDbContext context, string configuredKey, Guid userId, string? requestKey = null)
     {
         var configuration = new ConfigurationBuilder()

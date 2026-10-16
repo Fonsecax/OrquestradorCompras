@@ -35,7 +35,9 @@ public sealed class ImportacaoController : ControllerBase
         try
         {
             var message = new MensagemEmail { UsuarioId = userId.Value, ExternalId = externalId, Remetente = request.Remetente, Assunto = request.Assunto, RecebidaEm = request.RecebidaEm, Tipo = request.Tipo.Trim() };
-            var purchase = await _context.Compras.FirstOrDefaultAsync(c => c.UsuarioId == userId.Value && c.IdentificadorExterno == externalId, cancellationToken);
+            var purchase = await _context.Compras
+                .FirstOrDefaultAsync(c => c.UsuarioId == userId.Value &&
+                    (c.IdentificadorExterno == externalId || c.Pacotes.Any(p => p.CodigoRastreio == trackingCode)), cancellationToken);
             if (purchase is null)
             {
                 purchase = new Compra { UsuarioId = userId.Value, Loja = request.Loja.Trim(), IdentificadorExterno = externalId, Status = "Em transporte", DataCompra = request.RecebidaEm };
