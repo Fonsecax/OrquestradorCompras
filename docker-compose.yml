@@ -28,6 +28,8 @@ services:
       - Security__UseHttpsRedirection=false
       - LinkTrack__User=${LINKTRACK_USER:-}
       - LinkTrack__Token=${LINKTRACK_TOKEN:-}
+      - EmailIngestion__Key=${EMAIL_INGESTION_KEY:?EMAIL_INGESTION_KEY must be set}
+      - EmailIngestion__UserId=${EMAIL_INGESTION_USER_ID:?EMAIL_INGESTION_USER_ID must be set}
     depends_on:
       - db
 
@@ -37,6 +39,7 @@ services:
     container_name: tracking_worker
     environment:
       - DATABASE_URL=postgresql://admin:${DB_PASSWORD:?DB_PASSWORD must be set}@db:5432/TrackingDb?sslmode=disable
+      - ORQUESTRADOR_INTEGRATION_KEY=${EMAIL_INGESTION_KEY:?EMAIL_INGESTION_KEY must be set}
     depends_on:
       - db
 

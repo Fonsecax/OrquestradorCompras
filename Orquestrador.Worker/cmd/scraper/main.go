@@ -16,38 +16,6 @@ import (
 	"google.golang.org/api/option"
 )
 
-type LoginRequest struct {
-	Email    string `json:"email"`
-	Password string `json:"password"`
-}
-
-type LoginResponse struct {
-	Token string `json:"token"` // Ajuste "token" para o nome exato do campo que sua API retorna
-}
-
-func obterTokenDaAPI(authUrl, email, senha string) string {
-	payload := LoginRequest{
-		Email:    email,
-		Password: senha,
-	}
-	jsonValue, _ := json.Marshal(payload)
-
-	resp, err := http.Post(authUrl, "application/json", bytes.NewBuffer(jsonValue))
-	if err != nil {
-		log.Fatalf("Erro ao tentar conectar no AuthController: %v", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != 200 {
-		log.Fatalf("Falha no login do Worker. Status Code: %d", resp.StatusCode)
-	}
-
-	var loginResp LoginResponse
-	json.NewDecoder(resp.Body).Decode(&loginResp)
-
-	return loginResp.Token
-}
-
 // Pede o token na web, salva e retorna o cliente HTTP
 func getClient(config *oauth2.Config) *http.Client {
 	tokFile := "cmd/scraper/token.json"
@@ -112,15 +80,10 @@ func main() {
 	if apiBaseUrl == "" {
 		apiBaseUrl = "http://localhost:5190"
 	}
-	authUrl := apiBaseUrl + "/api/auth/login"
-	fmt.Println("Autenticando Worker na API C#...")
-	email := os.Getenv("ORQUESTRADOR_EMAIL")
-	senha := os.Getenv("ORQUESTRADOR_PASSWORD")
-	if email == "" || senha == "" {
-		log.Fatal("ORQUESTRADOR_EMAIL e ORQUESTRADOR_PASSWORD devem ser configurados")
+	integrationKey := os.Getenv("ORQUESTRADOR_INTEGRATION_KEY")
+	if integrationKey == "" {
+		log.Fatal("ORQUESTRADOR_INTEGRATION_KEY deve ser configurada")
 	}
-	meuTokenJwt := obterTokenDaAPI(authUrl, email, senha)
-	fmt.Println("âœ… Token C# obtido com sucesso!")
 
 	ctx := context.Background()
 	b, err := os.ReadFile("cmd/scraper/credentials.json")
@@ -188,7 +151,7 @@ func main() {
 			}
 
 			reqHttp.Header.Set("Content-Type", "application/json")
-			reqHttp.Header.Set("Authorization", "Bearer "+meuTokenJwt)
+			reqHttp.Header.Set("X-Email-Ingestion-Key", integrationKey)
 
 			fmt.Printf("   -> Enviando requisiÃ§Ã£o para o Orquestrador...\n")
 			clientHttp := &http.Client{}
