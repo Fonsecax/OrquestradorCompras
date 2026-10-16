@@ -18,6 +18,7 @@ builder.Services.AddHttpClient();
 builder.Services.AddScoped<IConsultorStatusService, ConsultorStatusService>();
 builder.Services.AddHostedService<RastreadorBackgroundService>();
 builder.Services.AddControllers();
+builder.Services.AddProblemDetails();
 builder.Services.AddHealthChecks();
 builder.Services.AddSingleton<PasswordService>();
 
@@ -75,6 +76,8 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+
+app.UseExceptionHandler();
 
 using (var scope = app.Services.CreateScope())
 {

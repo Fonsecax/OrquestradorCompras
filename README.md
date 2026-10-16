@@ -44,6 +44,7 @@ docker compose up -d --build
 A API fica em `http://localhost:5190` e o PostgreSQL é exposto somente em `127.0.0.1:5432`.
 
 O endpoint público `GET /health` confirma que a API está respondendo.
+Erros inesperados da API seguem o formato `ProblemDetails`, sem expor stack trace em produção.
 
 ```powershell
 docker compose ps
