@@ -28,19 +28,28 @@ public sealed class ImportacaoController : ControllerBase
             return Ok(new { Imported = false, Reason = "Mensagem já processada." });
 
         await using var transaction = await _context.Database.BeginTransactionAsync(cancellationToken);
-        var message = new MensagemEmail { UsuarioId = userId.Value, ExternalId = externalId, Remetente = request.Remetente, Assunto = request.Assunto, RecebidaEm = request.RecebidaEm, Tipo = request.Tipo.Trim() };
-        var purchase = await _context.Compras.FirstOrDefaultAsync(c => c.UsuarioId == userId.Value && c.IdentificadorExterno == externalId, cancellationToken);
-        if (purchase is null)
+        try
         {
-            purchase = new Compra { UsuarioId = userId.Value, Loja = request.Loja.Trim(), IdentificadorExterno = externalId, Status = "Em transporte", DataCompra = request.RecebidaEm };
-            _context.Compras.Add(purchase);
+            var message = new MensagemEmail { UsuarioId = userId.Value, ExternalId = externalId, Remetente = request.Remetente, Assunto = request.Assunto, RecebidaEm = request.RecebidaEm, Tipo = request.Tipo.Trim() };
+            var purchase = await _context.Compras.FirstOrDefaultAsync(c => c.UsuarioId == userId.Value && c.IdentificadorExterno == externalId, cancellationToken);
+            if (purchase is null)
+            {
+                purchase = new Compra { UsuarioId = userId.Value, Loja = request.Loja.Trim(), IdentificadorExterno = externalId, Status = "Em transporte", DataCompra = request.RecebidaEm };
+                _context.Compras.Add(purchase);
+            }
+            if (!await _context.Pacotes.AnyAsync(p => p.UsuarioId == userId.Value && p.CodigoRastreio == request.CodigoRastreio.Trim(), cancellationToken))
+                _context.Pacotes.Add(new Pacote { UsuarioId = userId.Value, Compra = purchase, CodigoRastreio = request.CodigoRastreio.Trim(), Descricao = request.Descricao ?? "Importado de e-mail" });
+            _context.MensagensEmail.Add(message);
+            await _context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return Ok(new { Imported = true, MessageId = message.Id, PurchaseId = purchase.Id });
         }
-        if (!await _context.Pacotes.AnyAsync(p => p.UsuarioId == userId.Value && p.CodigoRastreio == request.CodigoRastreio.Trim(), cancellationToken))
-            _context.Pacotes.Add(new Pacote { UsuarioId = userId.Value, Compra = purchase, CodigoRastreio = request.CodigoRastreio.Trim(), Descricao = request.Descricao ?? "Importado de e-mail" });
-        _context.MensagensEmail.Add(message);
-        await _context.SaveChangesAsync(cancellationToken);
-        await transaction.CommitAsync(cancellationToken);
-        return Ok(new { Imported = true, MessageId = message.Id, PurchaseId = purchase.Id });
+        catch (DbUpdateException)
+        {
+            if (await _context.MensagensEmail.AsNoTracking().AnyAsync(m => m.UsuarioId == userId.Value && m.ExternalId == externalId, cancellationToken))
+                return Ok(new { Imported = false, Reason = "Mensagem já processada." });
+            throw;
+        }
     }
 
     private Guid? ResolveUserId()
