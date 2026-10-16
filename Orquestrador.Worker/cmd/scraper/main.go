@@ -99,7 +99,9 @@ func saveToken(path string, token *oauth2.Token) {
 }
 
 func main() {
-	authUrl := "http://localhost:5000/api/auth/login"
+	apiBaseUrl := os.Getenv("ORQUESTRADOR_API_URL")
+	if apiBaseUrl == "" { apiBaseUrl = "http://localhost:5190" }
+	authUrl := apiBaseUrl + "/api/auth/login"
 	fmt.Println("Autenticando Worker na API C#...")
 	email := os.Getenv("ORQUESTRADOR_EMAIL")
 	senha := os.Getenv("ORQUESTRADOR_PASSWORD")
@@ -140,7 +142,7 @@ func main() {
 	}
 
 	encontrouAlgum := false
-	apiUrlPacotes := "http://localhost:5000/api/pacotes"
+	apiUrlPacotes := apiBaseUrl + "/api/pacotes"
 
 	for _, m := range r.Messages {
 		msg, err := srv.Users.Messages.Get(user, m.Id).Do()

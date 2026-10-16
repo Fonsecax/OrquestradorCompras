@@ -18,6 +18,9 @@ namespace Orquestrador.Api.Models
         [ForeignKey("UsuarioId")]
         public Usuario? Usuario { get; set; }
 
+        public Guid? CompraId { get; set; }
+        public Compra? Compra { get; set; }
+
         [Required]
         [MaxLength(50)]
         public string CodigoRastreio { get; set; } = string.Empty;

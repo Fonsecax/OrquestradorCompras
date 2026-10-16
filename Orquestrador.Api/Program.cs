@@ -17,6 +17,7 @@ builder.Services.AddHttpClient();
 builder.Services.AddScoped<IConsultorStatusService, ConsultorStatusService>();
 builder.Services.AddHostedService<RastreadorBackgroundService>();
 builder.Services.AddControllers();
+builder.Services.AddSingleton<PasswordService>();
 
 var jwtSettings = builder.Configuration.GetSection("Jwt");
 var jwtKey = jwtSettings["Key"];
@@ -71,6 +72,12 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    var database = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    database.Database.Migrate();
+}
 
 if (builder.Configuration.GetValue("Security:UseHttpsRedirection", !app.Environment.IsDevelopment()))
     app.UseHttpsRedirection();

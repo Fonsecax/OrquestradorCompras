@@ -6,56 +6,57 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Orquestrador.Api.Data;
+using Orquestrador.Api.DTOs.Requests;
+using Orquestrador.Api.Models;
+using Orquestrador.Api.Services;
 
-namespace Orquestrador.Api.Controllers
+namespace Orquestrador.Api.Controllers;
+
+[ApiController]
+[Route("api/[controller]")]
+public sealed class AuthController : ControllerBase
 {
-    [ApiController]
-    [Route("api/[controller]")]
-    public class AuthController : ControllerBase
+    private readonly AppDbContext _context;
+    private readonly IConfiguration _configuration;
+    private readonly PasswordService _passwords;
+
+    public AuthController(AppDbContext context, IConfiguration configuration, PasswordService passwords)
     {
-        private readonly AppDbContext _context;
-        private readonly IConfiguration _configuration;
+        _context = context;
+        _configuration = configuration;
+        _passwords = passwords;
+    }
 
-        public AuthController(AppDbContext context, IConfiguration configuration)
+    [HttpPost("register")]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> Register([FromBody] RegisterRequest request)
+    {
+        var email = request.Email.Trim().ToLowerInvariant();
+        if (await _context.Usuarios.AnyAsync(u => u.Email == email)) return Conflict("Não foi possível criar a conta.");
+        var user = new Usuario { Nome = request.Nome.Trim(), Email = email };
+        user.PasswordHash = _passwords.Hash(request.Password);
+        _context.Usuarios.Add(user);
+        await _context.SaveChangesAsync();
+        return StatusCode(StatusCodes.Status201Created, new { user.Id, user.Nome, user.Email });
+    }
+
+    [HttpPost("login")]
+    [EnableRateLimiting("auth")]
+    public async Task<IActionResult> Login([FromBody] LoginRequest request)
+    {
+        var email = request.Email.Trim().ToLowerInvariant();
+        var user = await _context.Usuarios.FirstOrDefaultAsync(u => u.Email == email && u.Ativo);
+        if (user?.PasswordHash is null || !_passwords.Verify(request.Password, user.PasswordHash)) return Unauthorized("Credenciais inválidas.");
+        var key = Encoding.UTF8.GetBytes(_configuration["Jwt:Key"]!);
+        var descriptor = new SecurityTokenDescriptor
         {
-            _context = context;
-            _configuration = configuration;
-        }
-
-        [HttpPost("login")]
-        [EnableRateLimiting("auth")]
-        public async Task<IActionResult> Login([FromBody] string email)
-        {
-            if (!_configuration.GetValue<bool>("Auth:AllowDemoLogin"))
-                return StatusCode(501, "Login de demonstraÃ§Ã£o desativado; configure OAuth ou credenciais reais.");
-            if (string.IsNullOrWhiteSpace(email) || email.Length > 150)
-                return Unauthorized("Credenciais invÃ¡lidas.");
-            // Busca o usuÃ¡rio no banco pelo e-mail
-            var usuario = await _context.Usuarios.FirstOrDefaultAsync(u => u.Email == email);
-            if (usuario == null) return Unauthorized("Credenciais invÃ¡lidas.");
-
-            // Configura as informaÃ§Ãµes que vÃ£o dentro do Token
-            var tokenHandler = new JwtSecurityTokenHandler();
-            var key = Encoding.ASCII.GetBytes(_configuration["Jwt:Key"]!);
-            
-            var tokenDescriptor = new SecurityTokenDescriptor
-            {
-                Subject = new ClaimsIdentity(new[]
-                {
-                    new Claim(ClaimTypes.NameIdentifier, usuario.Id.ToString()),
-                    new Claim(ClaimTypes.Email, usuario.Email),
-                    new Claim(ClaimTypes.Name, usuario.Nome)
-                }),
-                Expires = DateTime.UtcNow.AddHours(2), // Token expira em 2 horas
-                Issuer = _configuration["Jwt:Issuer"],
-                Audience = _configuration["Jwt:Audience"],
-                SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
-            };
-
-            var token = tokenHandler.CreateToken(tokenDescriptor);
-            var tokenString = tokenHandler.WriteToken(token);
-
-            return Ok(new { Token = tokenString });
-        }
+            Subject = new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()), new Claim(ClaimTypes.Email, user.Email), new Claim(ClaimTypes.Name, user.Nome) }),
+            Expires = DateTime.UtcNow.AddHours(2),
+            Issuer = _configuration["Jwt:Issuer"],
+            Audience = _configuration["Jwt:Audience"],
+            SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256)
+        };
+        var handler = new JwtSecurityTokenHandler();
+        return Ok(new { Token = handler.WriteToken(handler.CreateToken(descriptor)) });
     }
 }
