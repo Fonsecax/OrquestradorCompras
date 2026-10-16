@@ -2,6 +2,9 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnAtualizar = document.getElementById('btnAtualizar');
     const btnLogin = document.getElementById('btnLogin');
     const btnRegister = document.getElementById('btnRegister');
+    const btnExportar = document.getElementById('btnExportar');
+    const btnExcluir = document.getElementById('btnExcluir');
+    const accountActions = document.getElementById('accountActions');
     const emailInput = document.getElementById('emailInput');
     const passwordInput = document.getElementById('passwordInput');
     const authMessage = document.getElementById('authMessage');
@@ -20,6 +23,8 @@ document.addEventListener('DOMContentLoaded', () => {
     btnLogin.addEventListener('click', () => autenticar(false));
     btnRegister.addEventListener('click', () => autenticar(true));
     btnAtualizar.addEventListener('click', () => carregarDados(true));
+    btnExportar.addEventListener('click', exportarDados);
+    btnExcluir.addEventListener('click', excluirConta);
 
     async function autenticar(registrar) {
         const email = emailInput.value.trim();
@@ -40,10 +45,34 @@ document.addEventListener('DOMContentLoaded', () => {
             token = body.token;
             emailInput.disabled = true; passwordInput.disabled = true;
             btnLogin.classList.add('hidden'); btnRegister.classList.add('hidden'); btnAtualizar.classList.remove('hidden');
+            accountActions.classList.remove('hidden');
             showAuthMessage('Conectado com segurança.');
             await carregarDados(true);
         } catch (error) { showAuthMessage(error.message, true); }
         finally { setAuthBusy(false); }
+    }
+
+    async function exportarDados() {
+        try {
+            const response = await fetch('http://localhost:5190/api/usuarios/me/export', { headers: { 'Authorization': `Bearer ${token}` } });
+            if (!response.ok) throw new Error('Não foi possível exportar seus dados.');
+            const blob = await response.blob();
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a'); link.href = url; link.download = 'orquestrador-meus-dados.json'; link.click();
+            URL.revokeObjectURL(url); showAuthMessage('Exportação gerada.');
+        } catch (error) { showAuthMessage(error.message, true); }
+    }
+
+    async function excluirConta() {
+        if (!window.confirm('Excluir sua conta e todos os dados importados? Esta ação não pode ser desfeita.')) return;
+        try {
+            const response = await fetch('http://localhost:5190/api/usuarios/me', { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
+            if (!response.ok) throw new Error('Não foi possível excluir a conta.');
+            token = ''; clearTimeout(refreshTimer); emailInput.disabled = false; passwordInput.disabled = false;
+            btnLogin.classList.remove('hidden'); btnRegister.classList.remove('hidden'); btnAtualizar.classList.add('hidden'); accountActions.classList.add('hidden');
+            statsContainer.replaceChildren(); pacotesContainer.replaceChildren(); comprasContainer.replaceChildren();
+            showAuthMessage('Conta excluída.');
+        } catch (error) { showAuthMessage(error.message, true); }
     }
 
     async function carregarDados(mostrarEstado) {

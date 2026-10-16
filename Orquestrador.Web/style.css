@@ -35,6 +35,9 @@ h1 em { color: var(--green); font-style: normal; }
 .secondary { color: var(--green); background: #e7f1db; }
 .auth-message { min-height: 16px; margin: 10px 0 0; color: var(--green); font-size: .72rem; }
 .auth-message.error { color: #9d3e26; }
+.account-actions { display: flex; justify-content: space-between; gap: 10px; margin-top: 12px; }
+.link-button, .danger-button { padding: 0; color: var(--green); background: transparent; font-size: .7rem; }
+.danger-button { color: #9d3e26; }
 input { min-width: 0; flex: 1; padding: 12px; border: 1px solid var(--line); background: #fff; color: var(--ink); font: inherit; outline: none; }
 input:focus { border-color: var(--green); }
 button { padding: 0 17px; border: 0; color: white; background: var(--green); font: inherit; font-weight: 700; cursor: pointer; }
