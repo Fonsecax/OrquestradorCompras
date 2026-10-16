@@ -45,6 +45,7 @@ A API fica em `http://localhost:5190` e o PostgreSQL é exposto somente em `127.
 
 O endpoint público `GET /health` confirma que a API está respondendo.
 Erros inesperados da API seguem o formato `ProblemDetails`, sem expor stack trace em produção.
+Para apontar o frontend para outra API, defina `window.ORQUESTRADOR_API_URL` antes de carregar `app.js`.
 
 ```powershell
 docker compose ps

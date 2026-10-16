@@ -1,4 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
+    const API_BASE_URL = window.ORQUESTRADOR_API_URL || 'http://localhost:5190';
     const btnAtualizar = document.getElementById('btnAtualizar');
     const btnLogin = document.getElementById('btnLogin');
     const btnRegister = document.getElementById('btnRegister');
@@ -32,7 +33,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!email || !password) { showAuthMessage('Informe e-mail e senha.', true); return; }
         setAuthBusy(true);
         try {
-            const response = await fetch(`http://localhost:5190/api/auth/${registrar ? 'register' : 'login'}`, {
+            const response = await fetch(`${API_BASE_URL}/api/auth/${registrar ? 'register' : 'login'}`, {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(registrar ? { nome: email.split('@')[0], email, password } : { email, password })
             });
@@ -54,7 +55,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     async function exportarDados() {
         try {
-            const response = await fetch('http://localhost:5190/api/usuarios/me/export', { headers: { 'Authorization': `Bearer ${token}` } });
+            const response = await fetch(`${API_BASE_URL}/api/usuarios/me/export`, { headers: { 'Authorization': `Bearer ${token}` } });
             if (!response.ok) throw new Error('Não foi possível exportar seus dados.');
             const blob = await response.blob();
             const url = URL.createObjectURL(blob);
@@ -66,7 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
     async function excluirConta() {
         if (!window.confirm('Excluir sua conta e todos os dados importados? Esta ação não pode ser desfeita.')) return;
         try {
-            const response = await fetch('http://localhost:5190/api/usuarios/me', { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
+            const response = await fetch(`${API_BASE_URL}/api/usuarios/me`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
             if (!response.ok) throw new Error('Não foi possível excluir a conta.');
             token = ''; clearTimeout(refreshTimer); emailInput.disabled = false; passwordInput.disabled = false;
             btnLogin.classList.remove('hidden'); btnRegister.classList.remove('hidden'); btnAtualizar.classList.add('hidden'); accountActions.classList.add('hidden');
@@ -87,8 +88,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
         try {
             const [summaryResponse, purchasesResponse] = await Promise.all([
-                fetch('http://localhost:5190/api/pacotes/status-consultor', { headers: { 'Authorization': `Bearer ${token}` } }),
-                fetch('http://localhost:5190/api/compras', { headers: { 'Authorization': `Bearer ${token}` } })
+                fetch(`${API_BASE_URL}/api/pacotes/status-consultor`, { headers: { 'Authorization': `Bearer ${token}` } }),
+                fetch(`${API_BASE_URL}/api/compras`, { headers: { 'Authorization': `Bearer ${token}` } })
             ]);
             if (summaryResponse.status === 401 || purchasesResponse.status === 401) { token = ''; throw new Error('Sua sessão expirou. Entre novamente.'); }
             if (!summaryResponse.ok || !purchasesResponse.ok) throw new Error('Não foi possível carregar seus dados.');
