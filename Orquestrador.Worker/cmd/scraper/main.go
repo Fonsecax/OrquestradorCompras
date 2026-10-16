@@ -125,6 +125,9 @@ func main() {
 
 	if len(r.Messages) == 0 {
 		fmt.Println("Nenhuma mensagem encontrada no Gmail.")
+		if err := saveSyncState(syncStatePath, syncState{LastSuccessfulSync: time.Now().UTC()}); err != nil {
+			log.Printf("Não foi possível salvar o estado de sincronização: %v", err)
+		}
 		return
 	}
 
