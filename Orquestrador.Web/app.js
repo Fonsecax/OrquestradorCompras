@@ -1,21 +1,54 @@
 document.addEventListener('DOMContentLoaded', () => {
     const btnAtualizar = document.getElementById('btnAtualizar');
-    const tokenInput = document.getElementById('tokenInput');
+    const btnLogin = document.getElementById('btnLogin');
+    const btnRegister = document.getElementById('btnRegister');
+    const emailInput = document.getElementById('emailInput');
+    const passwordInput = document.getElementById('passwordInput');
+    const authMessage = document.getElementById('authMessage');
     const pacotesContainer = document.getElementById('pacotesContainer');
     const loading = document.getElementById('loading');
     const statsContainer = document.getElementById('statsContainer');
     const packageCount = document.getElementById('packageCount');
+    const comprasContainer = document.getElementById('comprasContainer');
+    const purchaseCount = document.getElementById('purchaseCount');
     const lastUpdate = document.getElementById('lastUpdate');
     const connectionDot = document.getElementById('connectionDot');
     const connectionLabel = document.getElementById('connectionLabel');
     let refreshTimer;
+    let token = '';
 
+    btnLogin.addEventListener('click', () => autenticar(false));
+    btnRegister.addEventListener('click', () => autenticar(true));
     btnAtualizar.addEventListener('click', () => carregarDados(true));
 
+    async function autenticar(registrar) {
+        const email = emailInput.value.trim();
+        const password = passwordInput.value;
+        if (!email || !password) { showAuthMessage('Informe e-mail e senha.', true); return; }
+        setAuthBusy(true);
+        try {
+            const response = await fetch(`http://localhost:5190/api/auth/${registrar ? 'register' : 'login'}`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(registrar ? { nome: email.split('@')[0], email, password } : { email, password })
+            });
+            if (!response.ok) throw new Error(response.status === 409 ? 'Este e-mail já está cadastrado.' : 'Não foi possível autenticar.');
+            if (registrar) {
+                showAuthMessage('Conta criada. Entrando...');
+                return autenticar(false);
+            }
+            const body = await response.json();
+            token = body.token;
+            emailInput.disabled = true; passwordInput.disabled = true;
+            btnLogin.classList.add('hidden'); btnRegister.classList.add('hidden'); btnAtualizar.classList.remove('hidden');
+            showAuthMessage('Conectado com segurança.');
+            await carregarDados(true);
+        } catch (error) { showAuthMessage(error.message, true); }
+        finally { setAuthBusy(false); }
+    }
+
     async function carregarDados(mostrarEstado) {
-        const token = tokenInput.value.trim();
         if (!token) {
-            showError('Cole seu token JWT para conectar.');
+            showError('Entre ou crie sua conta para ver suas compras.');
             return;
         }
 
@@ -24,11 +57,14 @@ document.addEventListener('DOMContentLoaded', () => {
         btnAtualizar.innerText = 'Carregando...';
 
         try {
-            const response = await fetch('http://localhost:5190/api/pacotes/status-consultor', {
-                headers: { 'Authorization': `Bearer ${token}` }
-            });
-            if (!response.ok) throw new Error(`Não foi possível carregar seus dados (${response.status}).`);
-            renderizarResumo(await response.json());
+            const [summaryResponse, purchasesResponse] = await Promise.all([
+                fetch('http://localhost:5190/api/pacotes/status-consultor', { headers: { 'Authorization': `Bearer ${token}` } }),
+                fetch('http://localhost:5190/api/compras', { headers: { 'Authorization': `Bearer ${token}` } })
+            ]);
+            if (summaryResponse.status === 401 || purchasesResponse.status === 401) { token = ''; throw new Error('Sua sessão expirou. Entre novamente.'); }
+            if (!summaryResponse.ok || !purchasesResponse.ok) throw new Error('Não foi possível carregar seus dados.');
+            renderizarResumo(await summaryResponse.json());
+            renderizarCompras(await purchasesResponse.json());
             connectionDot.classList.add('online');
             connectionLabel.innerText = 'Atualização automática ativa';
             clearTimeout(refreshTimer);
@@ -43,6 +79,9 @@ document.addEventListener('DOMContentLoaded', () => {
             btnAtualizar.innerText = 'Atualizar';
         }
     }
+
+    function setAuthBusy(busy) { btnLogin.disabled = busy; btnRegister.disabled = busy; }
+    function showAuthMessage(message, error = false) { authMessage.textContent = message; authMessage.className = `auth-message${error ? ' error' : ''}`; }
 
     function showError(message) {
         statsContainer.replaceChildren();
@@ -73,11 +112,13 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderizarPacotes(pacotes) {
         if (!pacotes || pacotes.length === 0) {
-            pacotesContainer.innerHTML = '<div class="empty-state"><strong>Nenhum pacote por aqui.</strong><span>Quando uma compra entrar no sistema, ela aparecerá neste painel.</span></div>';
+            const empty = document.createElement('div'); empty.className = 'empty-state';
+            const title = document.createElement('strong'); title.textContent = 'Nenhum pacote por aqui.';
+            const detail = document.createElement('span'); detail.textContent = 'Quando uma compra entrar no sistema, ela aparecerá neste painel.';
+            empty.append(title, detail); pacotesContainer.replaceChildren(empty);
             return;
         }
-
-        pacotesContainer.innerHTML = '';
+        pacotesContainer.replaceChildren();
         pacotes.forEach(pacote => {
             const card = document.createElement('div');
             card.className = `card ${classeStatus(pacote.statusAtual)}`;
@@ -107,6 +148,26 @@ document.addEventListener('DOMContentLoaded', () => {
             }
             card.append(head, description, timeline);
             pacotesContainer.appendChild(card);
+        });
+    }
+
+    function renderizarCompras(compras) {
+        purchaseCount.textContent = `${compras.length} ${compras.length === 1 ? 'pedido' : 'pedidos'}`;
+        comprasContainer.replaceChildren();
+        if (compras.length === 0) {
+            const empty = document.createElement('div'); empty.className = 'empty-state';
+            const title = document.createElement('strong'); title.textContent = 'Nenhuma compra importada ainda.';
+            const detail = document.createElement('span'); detail.textContent = 'Quando o worker ler um e-mail de pedido, ele aparecerá aqui.';
+            empty.append(title, detail);
+            comprasContainer.appendChild(empty); return;
+        }
+        compras.forEach(compra => {
+            const card = document.createElement('article'); card.className = 'purchase-card';
+            const store = document.createElement('strong'); store.textContent = compra.loja || 'Loja não identificada';
+            const status = document.createElement('span'); status.className = 'purchase-status'; status.textContent = compra.status || 'Importada';
+            const id = document.createElement('small'); id.textContent = compra.identificadorExterno ? `Pedido ${compra.identificadorExterno}` : 'Pedido importado';
+            const date = document.createElement('small'); date.textContent = compra.dataCompra ? new Date(compra.dataCompra).toLocaleDateString('pt-BR') : 'Data não informada';
+            card.append(store, status, id, date); comprasContainer.appendChild(card);
         });
     }
 

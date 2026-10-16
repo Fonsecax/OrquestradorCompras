@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Orquestrador | Status Consultant</title>
+    <title>Orquestrador | Suas compras em movimento</title>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
@@ -17,13 +17,15 @@
         <main>
             <section class="hero">
                 <div>
-                    <p class="eyebrow">PAINEL DE ENTREGA</p>
+                    <p class="eyebrow">ORQUESTRADOR DE COMPRAS</p>
                     <h1>O caminho da sua compra,<br><em>em movimento.</em></h1>
-                    <p class="hero-copy">Acompanhe cada pacote e saiba quando ele estiver a caminho do seu endereço.</p>
+                    <p class="hero-copy">Uma visão única das suas compras, pacotes e entregas, mesmo quando cada pedido nasceu em um site diferente.</p>
                 </div>
                 <div class="auth-box">
-                    <label for="tokenInput">Token de acesso</label>
-                    <div class="auth-controls"><input type="password" id="tokenInput" placeholder="Cole seu token JWT"><button id="btnAtualizar">Conectar</button></div>
+                    <label for="emailInput">Acesse seu painel</label>
+                    <div class="auth-controls auth-fields"><input type="email" id="emailInput" placeholder="seu@email.com" autocomplete="email"><input type="password" id="passwordInput" placeholder="Sua senha" autocomplete="current-password"></div>
+                    <div class="auth-controls"><button id="btnLogin">Entrar</button><button id="btnRegister" class="secondary">Criar conta</button><button id="btnAtualizar" class="hidden">Atualizar</button></div>
+                    <p id="authMessage" class="auth-message" role="status"></p>
                     <p id="lastUpdate">Nenhuma atualização recebida</p>
                 </div>
             </section>
@@ -31,6 +33,8 @@
             <section id="statsContainer" class="stats-grid" aria-live="polite"></section>
             <section class="section-heading"><div><p class="eyebrow">RASTREAMENTOS</p><h2>Seus pacotes</h2></div><span id="packageCount"></span></section>
             <div id="pacotesContainer" class="grid-pacotes"></div>
+            <section class="section-heading"><div><p class="eyebrow">COMPRAS RECENTES</p><h2>Todos os pedidos</h2></div><span id="purchaseCount"></span></section>
+            <div id="comprasContainer" class="grid-compras"></div>
         </main>
     </div>
 
