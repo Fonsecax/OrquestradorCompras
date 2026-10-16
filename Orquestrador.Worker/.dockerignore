@@ -1,0 +1,8 @@
+bin/
+obj/
+.env
+credentials.json
+token.json
+cmd/scraper/credentials.json
+cmd/scraper/token.json
+*.test
