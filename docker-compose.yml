@@ -40,8 +40,12 @@ services:
     environment:
       - DATABASE_URL=postgresql://admin:${DB_PASSWORD:?DB_PASSWORD must be set}@db:5432/TrackingDb?sslmode=disable
       - ORQUESTRADOR_INTEGRATION_KEY=${EMAIL_INGESTION_KEY:?EMAIL_INGESTION_KEY must be set}
+      - ORQUESTRADOR_SYNC_STATE_PATH=/app/state/sync_state.json
+    volumes:
+      - workerstate:/app/state
     depends_on:
       - db
 
 volumes:
   pgdata:
+  workerstate:

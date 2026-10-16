@@ -85,6 +85,14 @@ func main() {
 	if integrationKey == "" {
 		log.Fatal("ORQUESTRADOR_INTEGRATION_KEY deve ser configurada")
 	}
+	syncStatePath := os.Getenv("ORQUESTRADOR_SYNC_STATE_PATH")
+	if syncStatePath == "" {
+		syncStatePath = "cmd/scraper/sync_state.json"
+	}
+	state, err := loadSyncState(syncStatePath)
+	if err != nil {
+		log.Fatalf("Não foi possível ler o estado de sincronização: %v", err)
+	}
 
 	ctx := context.Background()
 	b, err := os.ReadFile("cmd/scraper/credentials.json")
@@ -105,7 +113,11 @@ func main() {
 
 	fmt.Println("Varrendo a caixa de entrada...")
 	user := "me"
-	req := srv.Users.Messages.List(user).Q("newer_than:30d (pedido OR envio OR entrega OR rastreio OR compra)").MaxResults(50)
+	query := "newer_than:30d (pedido OR envio OR entrega OR rastreio OR compra)"
+	if !state.LastSuccessfulSync.IsZero() {
+		query = fmt.Sprintf("after:%s (pedido OR envio OR entrega OR rastreio OR compra)", state.LastSuccessfulSync.Format("2006/01/02"))
+	}
+	req := srv.Users.Messages.List(user).Q(query).MaxResults(50)
 	r, err := req.Do()
 	if err != nil {
 		log.Fatalf("Erro ao buscar mensagens: %v", err)
@@ -175,5 +187,8 @@ func main() {
 
 	if !encontrouAlgum {
 		fmt.Println("Nenhum cÃ³digo de rastreio encontrado nos Ãºltimos 10 e-mails.")
+	}
+	if err := saveSyncState(syncStatePath, syncState{LastSuccessfulSync: time.Now().UTC()}); err != nil {
+		log.Printf("Não foi possível salvar o estado de sincronização: %v", err)
 	}
 }
