@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
@@ -154,7 +155,7 @@ func main() {
 			reqHttp.Header.Set("X-Email-Ingestion-Key", integrationKey)
 
 			fmt.Printf("   -> Enviando requisiÃ§Ã£o para o Orquestrador...\n")
-			clientHttp := &http.Client{}
+			clientHttp := &http.Client{Timeout: 15 * time.Second}
 			resp, err := clientHttp.Do(reqHttp)
 
 			if err != nil {
@@ -163,7 +164,7 @@ func main() {
 				if resp.StatusCode == 200 || resp.StatusCode == 201 {
 					fmt.Printf("   âœ… Sucesso! API salvou o pacote. Status: %d\n", resp.StatusCode)
 				} else if resp.StatusCode == 401 {
-					fmt.Printf("   â›” Acesso Negado (401)! O Token JWT Ã© invÃ¡lido ou expirou.\n")
+					fmt.Printf("   â›” Acesso Negado (401)! A chave de integração foi rejeitada.\n")
 				} else {
 					fmt.Printf("   âš ï¸ API rejeitou o pacote. Status: %d\n", resp.StatusCode)
 				}

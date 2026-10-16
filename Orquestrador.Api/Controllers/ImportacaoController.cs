@@ -24,6 +24,10 @@ public sealed class ImportacaoController : ControllerBase
         var userId = ResolveUserId();
         if (userId is null) return Unauthorized();
         var externalId = request.ExternalId.Trim();
+        var trackingCode = request.CodigoRastreio.Trim();
+        var store = request.Loja.Trim();
+        if (string.IsNullOrWhiteSpace(externalId) || string.IsNullOrWhiteSpace(trackingCode) || string.IsNullOrWhiteSpace(store))
+            return BadRequest("ExternalId, CodigoRastreio e Loja são obrigatórios.");
         if (await _context.MensagensEmail.AnyAsync(m => m.UsuarioId == userId.Value && m.ExternalId == externalId, cancellationToken))
             return Ok(new { Imported = false, Reason = "Mensagem já processada." });
 
@@ -37,8 +41,8 @@ public sealed class ImportacaoController : ControllerBase
                 purchase = new Compra { UsuarioId = userId.Value, Loja = request.Loja.Trim(), IdentificadorExterno = externalId, Status = "Em transporte", DataCompra = request.RecebidaEm };
                 _context.Compras.Add(purchase);
             }
-            if (!await _context.Pacotes.AnyAsync(p => p.UsuarioId == userId.Value && p.CodigoRastreio == request.CodigoRastreio.Trim(), cancellationToken))
-                _context.Pacotes.Add(new Pacote { UsuarioId = userId.Value, Compra = purchase, CodigoRastreio = request.CodigoRastreio.Trim(), Descricao = request.Descricao ?? "Importado de e-mail" });
+            if (!await _context.Pacotes.AnyAsync(p => p.UsuarioId == userId.Value && p.CodigoRastreio == trackingCode, cancellationToken))
+                _context.Pacotes.Add(new Pacote { UsuarioId = userId.Value, Compra = purchase, CodigoRastreio = trackingCode, Descricao = request.Descricao ?? "Importado de e-mail" });
             _context.MensagensEmail.Add(message);
             await _context.SaveChangesAsync(cancellationToken);
             await transaction.CommitAsync(cancellationToken);
