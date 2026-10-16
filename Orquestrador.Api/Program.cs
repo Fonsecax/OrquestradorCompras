@@ -17,8 +17,6 @@ builder.Services.AddHttpClient();
 builder.Services.AddScoped<IConsultorStatusService, ConsultorStatusService>();
 builder.Services.AddHostedService<RastreadorBackgroundService>();
 builder.Services.AddControllers();
-builder.Services.AddSingleton<IDataProtectionProvider>(
-    new EphemeralDataProtectionProvider(LoggerFactory.Create(_ => { })));
 
 var jwtSettings = builder.Configuration.GetSection("Jwt");
 var jwtKey = jwtSettings["Key"];
@@ -47,6 +45,10 @@ builder.Services.AddAuthentication(options =>
         ClockSkew = TimeSpan.Zero
     };
 });
+
+// Nenhum fluxo de cookie/antiforgery usa persistência de chaves neste serviço.
+builder.Services.AddSingleton<IDataProtectionProvider>(
+    new EphemeralDataProtectionProvider(LoggerFactory.Create(_ => { })));
 
 builder.Services.AddCors(options =>
 {
