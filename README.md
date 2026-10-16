@@ -43,6 +43,8 @@ docker compose up -d --build
 
 A API fica em `http://localhost:5190` e o PostgreSQL é exposto somente em `127.0.0.1:5432`.
 
+O endpoint público `GET /health` confirma que a API está respondendo.
+
 ```powershell
 docker compose ps
 docker compose logs -f api
@@ -89,6 +91,7 @@ Veja [SECURITY.md](SECURITY.md) antes de configurar integrações.
 - `GET /api/compras`
 - `POST /api/compras`
 - `POST /api/importacao/email`
+- `GET /health`
 - `GET /api/pacotes`
 - `GET /api/pacotes/status-consultor`
 - `POST /api/pacotes`

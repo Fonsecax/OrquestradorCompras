@@ -18,6 +18,7 @@ builder.Services.AddHttpClient();
 builder.Services.AddScoped<IConsultorStatusService, ConsultorStatusService>();
 builder.Services.AddHostedService<RastreadorBackgroundService>();
 builder.Services.AddControllers();
+builder.Services.AddHealthChecks();
 builder.Services.AddSingleton<PasswordService>();
 
 var jwtSettings = builder.Configuration.GetSection("Jwt");
@@ -96,5 +97,6 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization(); 
 app.MapControllers();
+app.MapHealthChecks("/health");
 
 app.Run();
