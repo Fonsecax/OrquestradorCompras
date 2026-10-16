@@ -1,3 +1,4 @@
+using System;
 using Orquestrador.Api.Services;
 using Xunit;
 
@@ -30,5 +31,23 @@ public sealed class PasswordServiceTests
     public void Verify_RejectsMalformedHashes(string value)
     {
         Assert.False(_service.Verify("SenhaSegura123!", value));
+    }
+
+    [Fact]
+    public void Verify_RejectsUnsafeWorkFactor()
+    {
+        var parts = _service.Hash("SenhaSegura123!").Split('.');
+        parts[1] = "999999999";
+
+        Assert.False(_service.Verify("SenhaSegura123!", string.Join('.', parts)));
+    }
+
+    [Fact]
+    public void Verify_RejectsUnexpectedKeySize()
+    {
+        var parts = _service.Hash("SenhaSegura123!").Split('.');
+        parts[3] = Convert.ToBase64String(new byte[8]);
+
+        Assert.False(_service.Verify("SenhaSegura123!", string.Join('.', parts)));
     }
 }
