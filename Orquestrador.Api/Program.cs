@@ -1,5 +1,6 @@
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.AspNetCore.RateLimiting;
@@ -16,6 +17,8 @@ builder.Services.AddHttpClient();
 builder.Services.AddScoped<IConsultorStatusService, ConsultorStatusService>();
 builder.Services.AddHostedService<RastreadorBackgroundService>();
 builder.Services.AddControllers();
+builder.Services.AddSingleton<IDataProtectionProvider>(
+    new EphemeralDataProtectionProvider(LoggerFactory.Create(_ => { })));
 
 var jwtSettings = builder.Configuration.GetSection("Jwt");
 var jwtKey = jwtSettings["Key"];
