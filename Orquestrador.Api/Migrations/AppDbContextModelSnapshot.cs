@@ -98,6 +98,47 @@ namespace Orquestrador.Api.Migrations
                     b.ToTable("ItensCompra");
                 });
 
+            modelBuilder.Entity("Orquestrador.Api.Models.MensagemEmail", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Assunto")
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("ExternalId")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<DateTime>("ProcessadaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("RecebidaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Remetente")
+                        .HasMaxLength(320)
+                        .HasColumnType("character varying(320)");
+
+                    b.Property<string>("Tipo")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId", "ExternalId")
+                        .IsUnique();
+
+                    b.ToTable("MensagensEmail");
+                });
+
             modelBuilder.Entity("Orquestrador.Api.Models.Pacote", b =>
                 {
                     b.Property<Guid>("Id")
@@ -198,6 +239,17 @@ namespace Orquestrador.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Compra");
+                });
+
+            modelBuilder.Entity("Orquestrador.Api.Models.MensagemEmail", b =>
+                {
+                    b.HasOne("Orquestrador.Api.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
                 });
 
             modelBuilder.Entity("Orquestrador.Api.Models.Pacote", b =>

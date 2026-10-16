@@ -11,6 +11,7 @@ namespace Orquestrador.Api.Data
         public DbSet<Pacote> Pacotes { get; set; }
         public DbSet<Compra> Compras { get; set; }
         public DbSet<ItemCompra> ItensCompra { get; set; }
+        public DbSet<MensagemEmail> MensagensEmail { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -27,6 +28,8 @@ namespace Orquestrador.Api.Data
             modelBuilder.Entity<Compra>()
                 .HasMany(c => c.Pacotes).WithOne(p => p.Compra)
                 .HasForeignKey(p => p.CompraId).OnDelete(DeleteBehavior.SetNull);
+            modelBuilder.Entity<MensagemEmail>()
+                .HasIndex(m => new { m.UsuarioId, m.ExternalId }).IsUnique();
         }
     }
 }

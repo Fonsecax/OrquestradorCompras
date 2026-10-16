@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"strings"
 
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
@@ -98,6 +99,13 @@ func saveToken(path string, token *oauth2.Token) {
 	json.NewEncoder(f).Encode(token)
 }
 
+func headerValue(msg *gmail.Message, name string) string {
+	for _, header := range msg.Payload.Headers {
+		if strings.EqualFold(header.Name, name) { return header.Value }
+	}
+	return ""
+}
+
 func main() {
 	apiBaseUrl := os.Getenv("ORQUESTRADOR_API_URL")
 	if apiBaseUrl == "" { apiBaseUrl = "http://localhost:5190" }
@@ -142,7 +150,7 @@ func main() {
 	}
 
 	encontrouAlgum := false
-	apiUrlPacotes := apiBaseUrl + "/api/pacotes"
+	apiUrlPacotes := apiBaseUrl + "/api/importacao/email"
 
 	for _, m := range r.Messages {
 		msg, err := srv.Users.Messages.Get(user, m.Id).Do()
@@ -157,7 +165,11 @@ func main() {
 			encontrouAlgum = true
 
 			payload := map[string]string{
+				"externalId": msg.Id,
+				"remetente": headerValue(msg, "From"),
+				"assunto": headerValue(msg, "Subject"),
 				"codigoRastreio": codigo,
+				"loja": headerValue(msg, "From"),
 				"descricao":      "Capturado automaticamente via e-mail",
 			}
 			jsonValue, _ := json.Marshal(payload)
