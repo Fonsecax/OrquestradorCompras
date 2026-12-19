@@ -19,12 +19,12 @@ func main() {
 
 	connStr := os.Getenv("DATABASE_URL")
 	if connStr == "" {
-		log.Fatal("Erro: VariÃƒÂ¡vel DATABASE_URL nÃƒÂ£o foi encontrada.")
+		log.Fatal("Erro: Variável DATABASE_URL não foi encontrada.")
 	}
 
 	db, err := sql.Open("postgres", connStr)
 	if err != nil {
-		log.Fatalf("Erro ao abrir conexÃƒÂ£o: %v\n", err)
+		log.Fatalf("Erro ao abrir conexão: %v\n", err)
 	}
 	defer db.Close()
 
@@ -40,7 +40,7 @@ func main() {
 	defer ticker.Stop()
 
 	for t := range ticker.C {
-		fmt.Printf("[%s] Buscando pacotes pendentes de atualizaÃƒÂ§ÃƒÂ£o...\n", t.Format("15:04:05"))
+		fmt.Printf("[%s] Buscando pacotes pendentes de atualização...\n", t.Format("15:04:05"))
 		processarPacotes(db)
 	}
 }
@@ -83,7 +83,7 @@ func processarPacotes(db *sql.DB) {
 	}
 
 	if err := rows.Err(); err != nil {
-		log.Printf("Erro na iteraÃƒÂ§ÃƒÂ£o das linhas: %v\n", err)
+		log.Printf("Erro na iteração das linhas: %v\n", err)
 		return
 	}
 
@@ -116,7 +116,7 @@ func processarPacotes(db *sql.DB) {
 		if err != nil {
 			log.Printf("      Ã¢ÂÅ’ Erro ao atualizar %s: %v\n", p.CodigoRastreio, err)
 		} else {
-			fmt.Printf("      Ã¢Å“â€¦ Pacote %s avanÃƒÂ§ou para: [%s]\n", p.CodigoRastreio, novoStatus)
+			fmt.Printf("      ✅ Pacote %s avançou para: [%s]\n", p.CodigoRastreio, novoStatus)
 		}
 	}
 	fmt.Println(strings.Repeat("-", 40))
@@ -125,14 +125,14 @@ func processarPacotes(db *sql.DB) {
 func simularProximoPasso(statusAtual string) (string, string) {
 	switch statusAtual {
 	case "Aguardando Postagem":
-		return "Objeto Postado", "AgÃƒÂªncia dos Correios - RJ"
+		return "Objeto Postado", "Agência dos Correios - RJ"
 	case "Objeto Postado":
-		return "Em TrÃƒÂ¢nsito", "Centro de Tratamento - SP"
-	case "Em TrÃƒÂ¢nsito":
-		return "Saiu para Entrega", "Unidade de DistribuiÃƒÂ§ÃƒÂ£o Local"
+		return "Em Trânsito", "Centro de Tratamento - SP"
+	case "Em Trânsito":
+		return "Saiu para Entrega", "Unidade de Distribuição Local"
 	case "Saiu para Entrega":
-		return "Entregue", "EndereÃƒÂ§o do DestinatÃƒÂ¡rio"
+		return "Entregue", "Endereço do Destinatário"
 	default:
-		return "Em TrÃƒÂ¢nsito", "Sistema de Roteamento"
+		return "Em Trânsito", "Sistema de Roteamento"
 	}
 }

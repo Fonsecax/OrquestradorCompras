@@ -8,11 +8,11 @@ namespace Orquestrador.Api.DTOs.Requests
 {
     public class PacoteRequest
     {
-        [Required(ErrorMessage = "O cÃ³digo de rastreio Ã© obrigatÃ³rio.")]
-        [MinLength(5, ErrorMessage = "CÃ³digo de rastreio invÃ¡lido.")]
+        [Required(ErrorMessage = "O código de rastreio é obrigatório.")]
+        [MinLength(5, ErrorMessage = "Código de rastreio inválido.")]
         public string CodigoRastreio { get; set; } = string.Empty;
 
-        [Required(ErrorMessage = "A descriÃ§Ã£o Ã© obrigatÃ³ria.")]
+        [Required(ErrorMessage = "A descrição é obrigatória.")]
         public string Descricao { get; set; } = string.Empty;
     }
 }

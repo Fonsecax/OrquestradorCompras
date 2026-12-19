@@ -15,18 +15,18 @@ import (
 
 func main() {
 	// Tenta carregar o .env caso esteja rodando local, mas ignora se falhar
-	// (no Docker ou Azure, as variÃ¡veis jÃ¡ virÃ£o do ambiente)
+	// (no Docker ou Azure, as variáveis já virão do ambiente)
 	godotenv.Load()
 
 	connStr := os.Getenv("DATABASE_URL")
 	if connStr == "" {
-		log.Fatal("Erro: VariÃ¡vel DATABASE_URL nÃ£o foi encontrada no ambiente.")
+		log.Fatal("Erro: Variável DATABASE_URL não foi encontrada no ambiente.")
 	}
 
-	// A mÃ¡gica da conexÃ£o simplificada para a nuvem (com sslmode=require implÃ­cito na URL)
+	// A mágica da conexão simplificada para a nuvem (com sslmode=require implícito na URL)
 	db, err := sql.Open("postgres", connStr)
 	if err != nil {
-		log.Fatalf("Erro ao abrir conexÃ£o: %v\n", err)
+		log.Fatalf("Erro ao abrir conexão: %v\n", err)
 	}
 	defer db.Close()
 
@@ -36,14 +36,14 @@ func main() {
 	}
 
 	fmt.Println("Updater conectado ao PostgreSQL (Neon) com sucesso.")
-	fmt.Println("Iniciando a esteira de atualizaÃ§Ã£o de rastreios!")
+	fmt.Println("Iniciando a esteira de atualização de rastreios!")
 
 	// Ticker para rodar a cada 10 segundos
 	ticker := time.NewTicker(10 * time.Second)
 	defer ticker.Stop()
 
 	for t := range ticker.C {
-		fmt.Printf("[%s] Buscando pacotes pendentes de atualizaÃ§Ã£o...\n", t.Format("15:04:05"))
+		fmt.Printf("[%s] Buscando pacotes pendentes de atualização...\n", t.Format("15:04:05"))
 		processarPacotes(db)
 	}
 }
@@ -86,7 +86,7 @@ func processarPacotes(db *sql.DB) {
 	}
 
 	if err := rows.Err(); err != nil {
-		log.Printf("Erro na iteraÃ§Ã£o das linhas: %v\n", err)
+		log.Printf("Erro na iteração das linhas: %v\n", err)
 		return
 	}
 
@@ -109,7 +109,7 @@ func processarPacotes(db *sql.DB) {
 
 		eventoJSON, _ := json.Marshal([]Evento{novoEvento})
 
-		// A atualizaÃ§Ã£o usando JSONB para adicionar o evento na array
+		// A atualização usando JSONB para adicionar o evento na array
 		updateQuery := `
             UPDATE "Pacotes"
             SET "StatusAtual" = $1,
@@ -121,7 +121,7 @@ func processarPacotes(db *sql.DB) {
 		if err != nil {
 			log.Printf("      âŒ Erro ao atualizar %s: %v\n", p.CodigoRastreio, err)
 		} else {
-			fmt.Printf("      âœ… Pacote %s avanÃ§ou para: [%s]\n", p.CodigoRastreio, novoStatus)
+			fmt.Printf("      ✅ Pacote %s avançou para: [%s]\n", p.CodigoRastreio, novoStatus)
 		}
 	}
 	fmt.Println(strings.Repeat("-", 40))
@@ -130,14 +130,14 @@ func processarPacotes(db *sql.DB) {
 func simularProximoPasso(statusAtual string) (string, string) {
 	switch statusAtual {
 	case "Aguardando Postagem":
-		return "Objeto Postado", "AgÃªncia dos Correios - RJ"
+		return "Objeto Postado", "Agência dos Correios - RJ"
 	case "Objeto Postado":
-		return "Em TrÃ¢nsito", "Centro de Tratamento - SP"
-	case "Em TrÃ¢nsito":
-		return "Saiu para Entrega", "Unidade de DistribuiÃ§Ã£o Local"
+		return "Em Trânsito", "Centro de Tratamento - SP"
+	case "Em Trânsito":
+		return "Saiu para Entrega", "Unidade de Distribuição Local"
 	case "Saiu para Entrega":
-		return "Entregue", "EndereÃ§o do DestinatÃ¡rio"
+		return "Entregue", "Endereço do Destinatário"
 	default:
-		return "Em TrÃ¢nsito", "Sistema de Roteamento"
+		return "Em Trânsito", "Sistema de Roteamento"
 	}
 }

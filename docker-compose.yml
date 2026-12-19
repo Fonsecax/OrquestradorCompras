@@ -37,6 +37,8 @@ services:
     build:
       context: ./Orquestrador.Worker
     container_name: tracking_worker
+    # Simulador de progresso de rastreio para demonstração local (não usar em produção).
+    profiles: ["demo"]
     environment:
       - DATABASE_URL=postgresql://admin:${DB_PASSWORD:?DB_PASSWORD must be set}@db:5432/TrackingDb?sslmode=disable
       - ORQUESTRADOR_INTEGRATION_KEY=${EMAIL_INGESTION_KEY:?EMAIL_INGESTION_KEY must be set}

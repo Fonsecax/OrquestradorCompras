@@ -29,7 +29,7 @@ namespace Orquestrador.Api.Controllers
         {
             var resumo = await _consultorStatusService.ObterResumoAsync(User);
             return resumo is null
-                ? Unauthorized("Token invÃ¡lido ou expirado.")
+                ? Unauthorized("Token inválido ou expirado.")
                 : Ok(resumo);
         }
 
@@ -39,7 +39,7 @@ namespace Orquestrador.Api.Controllers
             var nameIdentifierClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             
             if (string.IsNullOrEmpty(nameIdentifierClaim))
-                return Unauthorized("Token invÃ¡lido ou sem identificaÃ§Ã£o de usuÃ¡rio.");
+                return Unauthorized("Token inválido ou sem identificação de usuário.");
 
             if (!Guid.TryParse(nameIdentifierClaim, out var usuarioIdLogado))
                 return Unauthorized("Identificação de usuário inválida.");
@@ -74,7 +74,7 @@ namespace Orquestrador.Api.Controllers
             var nameIdentifierClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
             
             if (string.IsNullOrEmpty(nameIdentifierClaim))
-                return Unauthorized("Token invÃ¡lido ou expirado.");
+                return Unauthorized("Token inválido ou expirado.");
 
             if (!Guid.TryParse(nameIdentifierClaim, out var usuarioIdLogado))
                 return Unauthorized("Identificação de usuário inválida.");

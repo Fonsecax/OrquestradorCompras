@@ -28,24 +28,24 @@ func getClient(config *oauth2.Config) *http.Client {
 	return config.Client(context.Background(), tok)
 }
 
-// Abre o navegador e pede para o usuÃ¡rio colar o cÃ³digo de autorizaÃ§Ã£o
+// Abre o navegador e pede para o usuário colar o código de autorização
 func getTokenFromWeb(config *oauth2.Config) *oauth2.Token {
 	authURL := config.AuthCodeURL("state-token", oauth2.AccessTypeOffline)
-	fmt.Printf("VÃ¡ para o link no navegador, autorize e digite o cÃ³digo aqui: \n\n%v\n\nCÃ³digo: ", authURL)
+	fmt.Printf("Vá para o link no navegador, autorize e digite o código aqui: \n\n%v\n\nCódigo: ", authURL)
 
 	var authCode string
 	if _, err := fmt.Scan(&authCode); err != nil {
-		log.Fatalf("NÃ£o foi possÃ­vel ler o cÃ³digo: %v", err)
+		log.Fatalf("Não foi possível ler o código: %v", err)
 	}
 
 	tok, err := config.Exchange(context.TODO(), authCode)
 	if err != nil {
-		log.Fatalf("NÃ£o foi possÃ­vel recuperar o token: %v", err)
+		log.Fatalf("Não foi possível recuperar o token: %v", err)
 	}
 	return tok
 }
 
-// LÃª o token de um arquivo local
+// Lê o token de um arquivo local
 func tokenFromFile(file string) (*oauth2.Token, error) {
 	f, err := os.Open(file)
 	if err != nil {
@@ -57,11 +57,11 @@ func tokenFromFile(file string) (*oauth2.Token, error) {
 	return tok, err
 }
 
-// Salva o token em um arquivo local para os prÃ³ximos acessos
+// Salva o token em um arquivo local para os próximos acessos
 func saveToken(path string, token *oauth2.Token) {
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0600)
 	if err != nil {
-		log.Fatalf("NÃ£o foi possÃ­vel armazenar o token: %v", err)
+		log.Fatalf("Não foi possível armazenar o token: %v", err)
 	}
 	defer f.Close()
 	json.NewEncoder(f).Encode(token)
@@ -97,7 +97,7 @@ func main() {
 	ctx := context.Background()
 	b, err := os.ReadFile("cmd/scraper/credentials.json")
 	if err != nil {
-		log.Fatalf("NÃ£o foi possÃ­vel ler o arquivo credentials.json: %v", err)
+		log.Fatalf("Não foi possível ler o arquivo credentials.json: %v", err)
 	}
 
 	config, err := google.ConfigFromJSON(b, gmail.GmailReadonlyScope)
@@ -146,7 +146,7 @@ func main() {
 		codigo := ExtractTrackingCode(msg.Snippet + " " + assunto)
 
 		if codigo != "" && (classificacao == EmailShipping || classificacao == EmailDelivery) {
-			fmt.Printf("\nðŸ“¦ ALERTA DE PACOTE! | CÃ³digo: %s | (Email ID: %s)\n", codigo, msg.Id)
+			fmt.Printf("\n📦 ALERTA DE PACOTE! | Código: %s | (Email ID: %s)\n", codigo, msg.Id)
 			encontrouAlgum = true
 
 			payload := map[string]string{
@@ -169,7 +169,7 @@ func main() {
 			reqHttp.Header.Set("Content-Type", "application/json")
 			reqHttp.Header.Set("X-Email-Ingestion-Key", integrationKey)
 
-			fmt.Printf("   -> Enviando requisiÃ§Ã£o para o Orquestrador...\n")
+			fmt.Printf("   -> Enviando requisição para o Orquestrador...\n")
 			clientHttp := &http.Client{Timeout: 15 * time.Second}
 			resp, err := clientHttp.Do(reqHttp)
 
@@ -177,7 +177,7 @@ func main() {
 				fmt.Printf("   âŒ Falha ao conectar com a API: %v\n", err)
 			} else {
 				if resp.StatusCode == 200 || resp.StatusCode == 201 {
-					fmt.Printf("   âœ… Sucesso! API salvou o pacote. Status: %d\n", resp.StatusCode)
+					fmt.Printf("   ✅ Sucesso! API salvou o pacote. Status: %d\n", resp.StatusCode)
 				} else if resp.StatusCode == 401 {
 					fmt.Printf("   â›” Acesso Negado (401)! A chave de integração foi rejeitada.\n")
 				} else {
@@ -189,7 +189,7 @@ func main() {
 	}
 
 	if !encontrouAlgum {
-		fmt.Println("Nenhum cÃ³digo de rastreio encontrado nos Ãºltimos 10 e-mails.")
+		fmt.Println("Nenhum código de rastreio encontrado nos últimos 10 e-mails.")
 	}
 	if err := saveSyncState(syncStatePath, syncState{LastSuccessfulSync: time.Now().UTC()}); err != nil {
 		log.Printf("Não foi possível salvar o estado de sincronização: %v", err)

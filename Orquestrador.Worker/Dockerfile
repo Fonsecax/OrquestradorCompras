@@ -1,4 +1,6 @@
 # Etapa de Build
+# Simulador de rastreio para demonstração local (perfil "demo" no docker-compose).
+# O rastreio real é feito pelo background service da API usando o LinkTrack.
 FROM golang:1.25.4-alpine AS builder
 WORKDIR /app
 COPY go.mod go.sum* ./

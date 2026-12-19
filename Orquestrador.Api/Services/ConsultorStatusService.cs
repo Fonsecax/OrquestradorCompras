@@ -41,7 +41,7 @@ namespace Orquestrador.Api.Services
             {
                 TotalPacotes = pacotes.Count,
                 Entregues = pacotes.Count(p => p.StatusAtual == "Entregue"),
-                EmTransito = pacotes.Count(p => p.StatusAtual is "Objeto Postado" or "Em TrÃ¢nsito"),
+                EmTransito = pacotes.Count(p => p.StatusAtual is "Objeto Postado" or "Em Trânsito"),
                 ProximosDaEntrega = pacotes.Count(p => p.StatusAtual == "Saiu para Entrega"),
                 AguardandoMovimentacao = pacotes.Count(p => p.StatusAtual == "Aguardando Postagem"),
                 AtualizadoEm = DateTime.UtcNow,

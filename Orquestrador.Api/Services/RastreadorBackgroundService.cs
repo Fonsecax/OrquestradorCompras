@@ -22,7 +22,7 @@ namespace Orquestrador.Api.Services
 
         protected override async Task ExecuteAsync(CancellationToken stoppingToken)
         {
-            _logger.LogInformation("ðŸš€ Motor de rastreio em background iniciado!");
+            _logger.LogInformation("🚀 Motor de rastreio em background iniciado!");
 
             while (!stoppingToken.IsCancellationRequested)
             {
@@ -55,7 +55,7 @@ namespace Orquestrador.Api.Services
             var token = _configuration["LinkTrack:Token"];
             if (string.IsNullOrWhiteSpace(usuario) || string.IsNullOrWhiteSpace(token))
             {
-                _logger.LogWarning("LinkTrack nÃ£o configurado; atualizaÃ§Ã£o de rastreio ignorada.");
+                _logger.LogWarning("LinkTrack não configurado; atualização de rastreio ignorada.");
                 return;
             }
 
@@ -75,11 +75,11 @@ namespace Orquestrador.Api.Services
                     {
                         var ultimoEvento = dadosRastreio.Eventos.First();
                         
-                        pacote.StatusAtual = ultimoEvento.Status ?? "Status indisponÃ­vel";
+                        pacote.StatusAtual = ultimoEvento.Status ?? "Status indisponível";
                         pacote.HistoricoBruto = content;
                         pacote.DataAtualizacao = DateTime.UtcNow;
                         
-                        _logger.LogInformation($"ðŸ“¦ Status atualizado: {ultimoEvento.Status}");
+                        _logger.LogInformation($"📦 Status atualizado: {ultimoEvento.Status}");
                     }
                 }
                 
