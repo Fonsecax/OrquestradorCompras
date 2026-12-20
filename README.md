@@ -150,6 +150,10 @@ O CI valida build sem avisos e testes xUnit da API, além de `go test` e `go vet
 - Conectar/revogar Gmail diretamente pela interface web.
 - Release 1.0 com demo hospedada e dados sintéticos.
 
+## Deploy
+
+O passo a passo para VPS, HTTPS com Caddy, OAuth do Gmail e backup está em [docs/DEPLOY_VPS.md](docs/DEPLOY_VPS.md).
+
 ## Contribuição
 
 Execute build, testes e Compose antes de abrir uma contribuição. Não inclua dados reais de e-mail, tokens, credenciais ou informações de compras. Veja [CONTRIBUTING.md](CONTRIBUTING.md) e [SECURITY.md](SECURITY.md).
