@@ -161,7 +161,7 @@ docker run --rm \
 chmod 755 /opt/orquestrador/bin/scraper
 ```
 
-6. Rode a autenticação uma vez em um terminal interativo (ela imprime uma URL, pede o código de autorização e salva o token):
+6. Rode a autenticação uma vez em um terminal interativo. Ela imprime uma URL; após autorizar, o navegador redireciona para `http://localhost/?code=...` (é normal a página não abrir). Cole a URL completa da barra de endereços ou apenas o código:
 
 ```bash
 cd /opt/orquestrador/OrquestradorCompras/Orquestrador.Worker

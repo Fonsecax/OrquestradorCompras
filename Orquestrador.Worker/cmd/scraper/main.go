@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -92,18 +93,52 @@ func getClient(ctx context.Context, config *oauth2.Config, tokenPath string, all
 	return oauth2.NewClient(ctx, source), nil
 }
 
+// extractAuthCode aceita o valor do parâmetro code= ou a URL completa para a
+// qual o Google redireciona o navegador (http://localhost/?code=...).
+func extractAuthCode(input string) (string, error) {
+	value := strings.TrimSpace(input)
+	if value == "" {
+		return "", fmt.Errorf("código de autorização vazio")
+	}
+	if strings.HasPrefix(value, "http://") || strings.HasPrefix(value, "https://") {
+		parsed, err := url.Parse(value)
+		if err != nil {
+			return "", fmt.Errorf("URL de retorno inválida: %w", err)
+		}
+		if providerError := parsed.Query().Get("error"); providerError != "" {
+			return "", fmt.Errorf("autorização recusada pelo Google: %s", providerError)
+		}
+		code := parsed.Query().Get("code")
+		if code == "" {
+			return "", fmt.Errorf("a URL colada não contém o parâmetro code=")
+		}
+		return code, nil
+	}
+	value = strings.TrimPrefix(value, "code=")
+	if strings.Contains(value, "%") {
+		if decoded, err := url.QueryUnescape(value); err == nil {
+			value = decoded
+		}
+	}
+	return value, nil
+}
+
 func getTokenFromWeb(config *oauth2.Config) (*oauth2.Token, error) {
 	authURL := config.AuthCodeURL(randomState(), oauth2.AccessTypeOffline, oauth2.ApprovalForce)
-	fmt.Printf("Abra o link no navegador, autorize o acesso somente leitura ao Gmail e cole o código abaixo:\n\n%v\n\nCódigo: ", authURL)
+	fmt.Printf("1) Abra este link no navegador e autorize o acesso somente leitura ao Gmail:\n\n%v\n\n", authURL)
+	fmt.Printf("2) Depois de autorizar, o navegador vai redirecionar para uma URL parecida com\n")
+	fmt.Printf("   http://localhost/?code=...&scope=...\n")
+	fmt.Printf("   É normal a página dar erro de conexão; o que importa é a URL na barra de endereços.\n")
+	fmt.Printf("3) Copie a URL completa da barra de endereços (ou só o valor de code=) e cole aqui.\n\nCódigo ou URL: ")
 
 	reader := bufio.NewReader(os.Stdin)
 	line, err := reader.ReadString('\n')
 	if err != nil && line == "" {
 		return nil, fmt.Errorf("não foi possível ler o código de autorização: %w", err)
 	}
-	authCode := strings.TrimSpace(line)
-	if authCode == "" {
-		return nil, fmt.Errorf("código de autorização vazio")
+	authCode, err := extractAuthCode(line)
+	if err != nil {
+		return nil, err
 	}
 
 	token, err := config.Exchange(context.Background(), authCode)
