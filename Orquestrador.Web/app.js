@@ -10,7 +10,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const nameInput = document.getElementById('nameInput');
     const emailInput = document.getElementById('emailInput');
     const passwordInput = document.getElementById('passwordInput');
-    const passwordHint = document.getElementById('passwordHint');
     const btnSubmit = document.getElementById('btnSubmit');
     const btnToggleMode = document.getElementById('btnToggleMode');
     const authMessage = document.getElementById('authMessage');
@@ -96,7 +95,6 @@ document.addEventListener('DOMContentLoaded', () => {
         authMode = mode;
         const isRegister = mode === 'register';
         nameField.classList.toggle('hidden', !isRegister);
-        passwordHint.classList.toggle('hidden', !isRegister);
         passwordInput.autocomplete = isRegister ? 'new-password' : 'current-password';
         btnSubmit.textContent = isRegister ? 'Criar conta' : 'Entrar';
         btnToggleMode.textContent = isRegister ? 'Já tenho conta' : 'Criar conta';
@@ -173,10 +171,6 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
             showAuthMessage('Informe um e-mail válido.', true);
-            return;
-        }
-        if (registrar && password.length < 12) {
-            showAuthMessage('A senha precisa ter pelo menos 12 caracteres.', true);
             return;
         }
 

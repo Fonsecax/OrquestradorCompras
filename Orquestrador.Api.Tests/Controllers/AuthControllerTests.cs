@@ -50,6 +50,24 @@ public sealed class AuthControllerTests
     }
 
     [Fact]
+    public async Task Register_AcceptsShortPasswordAndAllowsLogin()
+    {
+        await using var context = CreateContext();
+        var controller = CreateController(context);
+
+        var register = await controller.Register(new RegisterRequest
+        {
+            Nome = "Pessoa Teste",
+            Email = "curta@example.test",
+            Password = "1234"
+        });
+        Assert.Equal(StatusCodes.Status201Created, Assert.IsType<ObjectResult>(register).StatusCode);
+
+        var login = await controller.Login(new LoginRequest { Email = "curta@example.test", Password = "1234" });
+        Assert.IsType<OkObjectResult>(login);
+    }
+
+    [Fact]
     public async Task Login_RejectsWrongPasswordAndUnknownEmail()
     {
         await using var context = CreateContext();
