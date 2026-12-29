@@ -7,18 +7,21 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
 	"google.golang.org/api/gmail/v1"
+	"google.golang.org/api/googleapi"
 	"google.golang.org/api/option"
 )
 
@@ -198,7 +201,55 @@ func buildGmailQuery(state syncState) string {
 	return fmt.Sprintf("after:%s %s", startDate, gmailQueryTerms)
 }
 
-func listAllMessages(srv *gmail.Service, user, query string) ([]*gmail.Message, error) {
+func isRateLimitError(err error) bool {
+	if err == nil {
+		return false
+	}
+	var apiErr *googleapi.Error
+	if errors.As(err, &apiErr) {
+		if apiErr.Code == http.StatusTooManyRequests {
+			return true
+		}
+		if apiErr.Code == http.StatusForbidden {
+			for _, item := range apiErr.Errors {
+				switch item.Reason {
+				case "rateLimitExceeded", "userRateLimitExceeded", "quotaExceeded":
+					return true
+				}
+			}
+			body := strings.ToLower(apiErr.Body)
+			if strings.Contains(body, "ratelimitexceeded") || strings.Contains(body, "rate_limit_exceeded") || strings.Contains(body, "quota") {
+				return true
+			}
+		}
+	}
+	message := strings.ToLower(err.Error())
+	return strings.Contains(message, "ratelimitexceeded") ||
+		strings.Contains(message, "rate_limit_exceeded") ||
+		strings.Contains(message, "quota exceeded")
+}
+
+// withRetry espera e tenta novamente quando o Gmail responde que a cota por
+// minuto foi excedida, em vez de abandonar imediatamente a mensagem.
+func withRetry(description string, operation func() error) error {
+	delays := []time.Duration{10 * time.Second, 20 * time.Second, 40 * time.Second}
+	var err error
+	for attempt := 0; attempt <= len(delays); attempt++ {
+		err = operation()
+		if err == nil || !isRateLimitError(err) {
+			return err
+		}
+		if attempt == len(delays) {
+			break
+		}
+		log.Printf("Aviso: cota do Gmail excedida em %s; aguardando %s para tentar novamente (%d/%d)...",
+			description, delays[attempt], attempt+1, len(delays))
+		time.Sleep(delays[attempt])
+	}
+	return err
+}
+
+func listAllMessages(srv *gmail.Service, user, query string, requestDelay time.Duration) ([]*gmail.Message, error) {
 	var messages []*gmail.Message
 	pageToken := ""
 	for {
@@ -206,8 +257,12 @@ func listAllMessages(srv *gmail.Service, user, query string) ([]*gmail.Message, 
 		if pageToken != "" {
 			call = call.PageToken(pageToken)
 		}
-		response, err := call.Do()
-		if err != nil {
+		var response *gmail.ListMessagesResponse
+		if err := withRetry("listagem de mensagens", func() error {
+			var listErr error
+			response, listErr = call.Do()
+			return listErr
+		}); err != nil {
 			return nil, err
 		}
 		messages = append(messages, response.Messages...)
@@ -215,6 +270,9 @@ func listAllMessages(srv *gmail.Service, user, query string) ([]*gmail.Message, 
 			return messages, nil
 		}
 		pageToken = response.NextPageToken
+		if requestDelay > 0 {
+			time.Sleep(requestDelay)
+		}
 	}
 }
 
@@ -319,8 +377,17 @@ func runSync() {
 	executedAt := time.Now().UTC()
 	user := "me"
 	query := buildGmailQuery(state)
+
+	requestDelayMs := 300
+	if raw := strings.TrimSpace(os.Getenv("ORQUESTRADOR_GMAIL_REQUEST_DELAY_MS")); raw != "" {
+		if parsed, parseErr := strconv.Atoi(raw); parseErr == nil && parsed >= 0 {
+			requestDelayMs = parsed
+		}
+	}
+	requestDelay := time.Duration(requestDelayMs) * time.Millisecond
+
 	fmt.Printf("Varrendo a caixa de entrada (%s)...\n", query)
-	messages, err := listAllMessages(srv, user, query)
+	messages, err := listAllMessages(srv, user, query, requestDelay)
 	if err != nil {
 		postSyncStatus(apiBaseURL, integrationKey, syncReport{
 			Sucesso: false, Mensagem: "Falha ao consultar o Gmail: " + truncateRunes(err.Error(), 400), Erros: 1, ExecutadoEm: executedAt,
@@ -335,11 +402,24 @@ func runSync() {
 	httpClient := &http.Client{Timeout: 15 * time.Second}
 	apiURL := strings.TrimRight(apiBaseURL, "/") + "/api/importacao/email"
 
-	for _, summary := range messages {
-		msg, err := srv.Users.Messages.Get(user, summary.Id).Do()
+	for index, summary := range messages {
+		if index > 0 && requestDelay > 0 {
+			// Espaça as chamadas para respeitar a cota por minuto do Gmail API.
+			time.Sleep(requestDelay)
+		}
+		var msg *gmail.Message
+		err := withRetry(fmt.Sprintf("mensagem %s", summary.Id), func() error {
+			var getErr error
+			msg, getErr = srv.Users.Messages.Get(user, summary.Id).Do()
+			return getErr
+		})
 		if err != nil {
 			log.Printf("Aviso: não foi possível ler a mensagem %s: %v", summary.Id, err)
 			errorsCount++
+			if isRateLimitError(err) {
+				log.Printf("Aviso: interrompendo esta execução por limite de cota; o cursor não será avançado e o próximo ciclo tentará novamente.")
+				break
+			}
 			continue
 		}
 		internalDate := msg.InternalDate

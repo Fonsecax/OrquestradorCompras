@@ -285,6 +285,7 @@ Antes de atualizar, faça um backup. As migrations são aplicadas automaticament
 | Scraper falha com token ausente | rode `scraper auth` manualmente com `ORQUESTRADOR_GMAIL_TOKEN_PATH` correto |
 | Scraper falha com 401 na API | `ORQUESTRADOR_INTEGRATION_KEY` diferente de `EMAIL_INGESTION_KEY` |
 | Scraper não acha e-mails | OAuth revogado/expirado, escopo de leitura, `EMAIL_INGESTION_USER_ID` incorreto ou cursor em `sync_state.json` |
+| Gmail retorna `403 rateLimitExceeded` / `Quota exceeded` | o scraper já espaça chamadas (`ORQUESTRADOR_GMAIL_REQUEST_DELAY_MS`, padrão 300 ms) e repete com espera; se persistir, aumente o atraso para 500–1000 ms e aguarde o próximo ciclo |
 | Certificado TLS não emitido | DNS ainda não propagou, token Cloudflare ou rede `proxy`/Traefik |
 
 ## 12. Checklist final

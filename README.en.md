@@ -130,6 +130,7 @@ The incremental cursor lives at `ORQUESTRADOR_SYNC_STATE_PATH` (in Compose, volu
 | `ORQUESTRADOR_SYNC_STATE_PATH` | persisted Gmail sync cursor file |
 | `ORQUESTRADOR_GMAIL_CREDENTIALS_PATH` | Google Cloud OAuth Desktop credentials JSON |
 | `ORQUESTRADOR_GMAIL_TOKEN_PATH` | OAuth token file created by `scraper auth` |
+| `ORQUESTRADOR_GMAIL_REQUEST_DELAY_MS` | delay between message reads to respect Gmail quota (default `300` ms; automatic retry on quota 403/429) |
 | `COMPRAS_DOMAIN` | public frontend domain in the VPS override (default `compras.fonsecax.dev`) |
 | `DATABASE_URL` | PostgreSQL connection used by the simulator worker |
 | `LINKTRACK_USER` / `LINKTRACK_TOKEN` | external tracking service |

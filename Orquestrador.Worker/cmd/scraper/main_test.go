@@ -1,6 +1,11 @@
 package main
 
-import "testing"
+import (
+	"net/http"
+	"testing"
+
+	"google.golang.org/api/googleapi"
+)
 
 func TestExtractAuthCode(t *testing.T) {
 	cases := []struct {
@@ -34,5 +39,20 @@ func TestExtractAuthCodeRejectsErrors(t *testing.T) {
 	}
 	if _, err := extractAuthCode("http://localhost/?scope=x"); err == nil {
 		t.Fatal("expected error when code is missing")
+	}
+}
+
+func TestIsRateLimitError(t *testing.T) {
+	if !isRateLimitError(&googleapi.Error{Code: http.StatusTooManyRequests, Message: "too many"}) {
+		t.Fatal("429 deveria ser tratado como rate limit")
+	}
+	if !isRateLimitError(&googleapi.Error{Code: http.StatusForbidden, Message: "Quota exceeded ... rateLimitExceeded"}) {
+		t.Fatal("403 de cota deveria ser tratado como rate limit")
+	}
+	if isRateLimitError(&googleapi.Error{Code: http.StatusForbidden, Message: "forbidden"}) {
+		t.Fatal("403 comum não deveria ser tratado como rate limit")
+	}
+	if isRateLimitError(nil) {
+		t.Fatal("nil não deveria ser rate limit")
 	}
 }
