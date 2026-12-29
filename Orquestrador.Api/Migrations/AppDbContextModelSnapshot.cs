@@ -185,6 +185,50 @@ namespace Orquestrador.Api.Migrations
                     b.ToTable("Pacotes");
                 });
 
+            modelBuilder.Entity("Orquestrador.Api.Models.StatusSincronizacao", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("AtualizadoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("UltimaExecucaoEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("UltimaMensagem")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("UltimaSincronizacaoBemSucedidaEm")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("UltimasMensagensEncontradas")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("UltimoStatus")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<int>("UltimosErros")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("UltimosImportados")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("UsuarioId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UsuarioId")
+                        .IsUnique();
+
+                    b.ToTable("StatusSincronizacao");
+                });
+
             modelBuilder.Entity("Orquestrador.Api.Models.Usuario", b =>
                 {
                     b.Property<Guid>("Id")
@@ -242,6 +286,17 @@ namespace Orquestrador.Api.Migrations
                 });
 
             modelBuilder.Entity("Orquestrador.Api.Models.MensagemEmail", b =>
+                {
+                    b.HasOne("Orquestrador.Api.Models.Usuario", "Usuario")
+                        .WithMany()
+                        .HasForeignKey("UsuarioId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Usuario");
+                });
+
+            modelBuilder.Entity("Orquestrador.Api.Models.StatusSincronizacao", b =>
                 {
                     b.HasOne("Orquestrador.Api.Models.Usuario", "Usuario")
                         .WithMany()

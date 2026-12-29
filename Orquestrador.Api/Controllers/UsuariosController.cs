@@ -61,8 +61,12 @@ namespace Orquestrador.Api.Controllers
                 .Where(m => m.UsuarioId == userId)
                 .Select(m => new { m.Id, m.ExternalId, m.Remetente, m.Assunto, m.RecebidaEm, m.Tipo, m.ProcessadaEm })
                 .ToListAsync(cancellationToken);
+            var syncStatus = await _context.StatusSincronizacao.AsNoTracking()
+                .Where(s => s.UsuarioId == userId)
+                .Select(s => new { s.UltimoStatus, s.UltimaExecucaoEm, s.UltimaSincronizacaoBemSucedidaEm, s.UltimaMensagem, s.UltimasMensagensEncontradas, s.UltimosImportados, s.UltimosErros })
+                .SingleOrDefaultAsync(cancellationToken);
 
-            return Ok(new { ExportedAt = DateTime.UtcNow, User = user, Purchases = purchases, UnlinkedPackages = packages, EmailMessages = messages });
+            return Ok(new { ExportedAt = DateTime.UtcNow, User = user, Purchases = purchases, UnlinkedPackages = packages, EmailMessages = messages, EmailSyncStatus = syncStatus });
         }
 
         [HttpDelete("me")]
@@ -76,6 +80,7 @@ namespace Orquestrador.Api.Controllers
             if (user is null) return NotFound();
 
             _context.MensagensEmail.RemoveRange(_context.MensagensEmail.Where(m => m.UsuarioId == userId));
+            _context.StatusSincronizacao.RemoveRange(_context.StatusSincronizacao.Where(s => s.UsuarioId == userId));
             _context.Pacotes.RemoveRange(_context.Pacotes.Where(p => p.UsuarioId == userId));
             _context.Compras.RemoveRange(_context.Compras.Where(c => c.UsuarioId == userId));
             _context.Usuarios.Remove(user);

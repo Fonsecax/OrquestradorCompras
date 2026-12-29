@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Orquestrador.Api.Data;
 using Orquestrador.Api.DTOs.Requests;
+using Orquestrador.Api.DTOs.Responses;
 using Orquestrador.Api.Models;
 
 namespace Orquestrador.Api.Controllers;
@@ -56,6 +57,57 @@ public sealed class ImportacaoController : ControllerBase
                 return Ok(new { Imported = false, Reason = "Mensagem já processada." });
             throw;
         }
+    }
+
+    [HttpPost("sync-status")]
+    public async Task<IActionResult> RegistrarSyncStatus([FromBody] SyncStatusRequest request, CancellationToken cancellationToken)
+    {
+        var userId = ResolveUserId();
+        if (userId is null) return Unauthorized();
+
+        var executedAt = (request.ExecutadoEm ?? DateTime.UtcNow).ToUniversalTime();
+        var status = await _context.StatusSincronizacao
+            .SingleOrDefaultAsync(s => s.UsuarioId == userId.Value, cancellationToken);
+        if (status is null)
+        {
+            status = new StatusSincronizacao { UsuarioId = userId.Value };
+            _context.StatusSincronizacao.Add(status);
+        }
+
+        status.UltimaExecucaoEm = executedAt;
+        status.UltimoStatus = request.Sucesso ? "Sucesso" : "Erro";
+        status.UltimaMensagem = request.Mensagem;
+        status.UltimasMensagensEncontradas = request.MensagensEncontradas;
+        status.UltimosImportados = request.Importados;
+        status.UltimosErros = request.Erros;
+        status.AtualizadoEm = DateTime.UtcNow;
+        if (request.Sucesso)
+            status.UltimaSincronizacaoBemSucedidaEm = executedAt;
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return Ok();
+    }
+
+    [HttpGet("status")]
+    [Authorize]
+    public async Task<IActionResult> ObterStatus(CancellationToken cancellationToken)
+    {
+        if (!Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId)) return Unauthorized();
+        var status = await _context.StatusSincronizacao.AsNoTracking()
+            .Where(s => s.UsuarioId == userId)
+            .Select(s => new StatusSincronizacaoResponse
+            {
+                UltimoStatus = s.UltimoStatus,
+                UltimaExecucaoEm = s.UltimaExecucaoEm,
+                UltimaSincronizacaoBemSucedidaEm = s.UltimaSincronizacaoBemSucedidaEm,
+                UltimaMensagem = s.UltimaMensagem,
+                UltimasMensagensEncontradas = s.UltimasMensagensEncontradas,
+                UltimosImportados = s.UltimosImportados,
+                UltimosErros = s.UltimosErros,
+                AtualizadoEm = s.AtualizadoEm
+            })
+            .SingleOrDefaultAsync(cancellationToken);
+        return Ok(status ?? new StatusSincronizacaoResponse());
     }
 
     private Guid? ResolveUserId()

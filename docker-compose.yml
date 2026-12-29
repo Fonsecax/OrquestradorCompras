@@ -2,6 +2,7 @@ services:
   db:
     image: postgres:15
     container_name: tracking_db
+    restart: unless-stopped
     environment:
       POSTGRES_USER: admin
       POSTGRES_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD must be set}
@@ -10,11 +11,17 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U admin -d TrackingDb"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
 
   api:
     build:
       context: ./Orquestrador.Api
     container_name: tracking_api
+    restart: unless-stopped
     ports:
       - "127.0.0.1:5190:8080"
     environment:
@@ -24,14 +31,24 @@ services:
       - Jwt__Issuer=${JWT_ISSUER:-OrquestradorAuth}
       - Jwt__Audience=${JWT_AUDIENCE:-OrquestradorApp}
       - Cors__AllowedOrigins=${CORS_ALLOWED_ORIGINS:-http://localhost:8080}
-      - Auth__AllowDemoLogin=${ALLOW_DEMO_LOGIN:-false}
       - Security__UseHttpsRedirection=false
       - LinkTrack__User=${LINKTRACK_USER:-}
       - LinkTrack__Token=${LINKTRACK_TOKEN:-}
       - EmailIngestion__Key=${EMAIL_INGESTION_KEY:?EMAIL_INGESTION_KEY must be set}
       - EmailIngestion__UserId=${EMAIL_INGESTION_USER_ID:?EMAIL_INGESTION_USER_ID must be set}
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+
+  web:
+    build:
+      context: ./Orquestrador.Web
+    container_name: tracking_web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:80"
+    depends_on:
+      - api
 
   worker:
     build:
@@ -46,7 +63,8 @@ services:
     volumes:
       - workerstate:/app/state
     depends_on:
-      - db
+      db:
+        condition: service_healthy
 
 volumes:
   pgdata:

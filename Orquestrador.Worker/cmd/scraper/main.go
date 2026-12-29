@@ -1,13 +1,17 @@
 package main
 
 import (
+	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -17,57 +21,130 @@ import (
 	"google.golang.org/api/option"
 )
 
-// Pede o token na web, salva e retorna o cliente HTTP
-func getClient(config *oauth2.Config) *http.Client {
-	tokFile := "cmd/scraper/token.json"
-	tok, err := tokenFromFile(tokFile)
-	if err != nil {
-		tok = getTokenFromWeb(config)
-		saveToken(tokFile, tok)
+const gmailQueryTerms = "(pedido OR envio OR entrega OR rastreio OR compra)"
+
+func envOrDefault(name, fallback string) string {
+	if value := strings.TrimSpace(os.Getenv(name)); value != "" {
+		return value
 	}
-	return config.Client(context.Background(), tok)
+	return fallback
 }
 
-// Abre o navegador e pede para o usuário colar o código de autorização
-func getTokenFromWeb(config *oauth2.Config) *oauth2.Token {
-	authURL := config.AuthCodeURL("state-token", oauth2.AccessTypeOffline)
-	fmt.Printf("Vá para o link no navegador, autorize e digite o código aqui: \n\n%v\n\nCódigo: ", authURL)
-
-	var authCode string
-	if _, err := fmt.Scan(&authCode); err != nil {
-		log.Fatalf("Não foi possível ler o código: %v", err)
-	}
-
-	tok, err := config.Exchange(context.TODO(), authCode)
+func isInteractive() bool {
+	info, err := os.Stdin.Stat()
 	if err != nil {
-		log.Fatalf("Não foi possível recuperar o token: %v", err)
+		return false
 	}
-	return tok
+	return info.Mode()&os.ModeCharDevice != 0
 }
 
-// Lê o token de um arquivo local
+func randomState() string {
+	buffer := make([]byte, 16)
+	if _, err := rand.Read(buffer); err != nil {
+		return "orquestrador-state"
+	}
+	return hex.EncodeToString(buffer)
+}
+
+// savingTokenSource persiste automaticamente tokens renovados pelo OAuth2,
+// mantendo o refresh token disponível para as próximas execuções do timer.
+type savingTokenSource struct {
+	base     oauth2.TokenSource
+	path     string
+	lastSeen *oauth2.Token
+}
+
+func (s *savingTokenSource) Token() (*oauth2.Token, error) {
+	token, err := s.base.Token()
+	if err != nil {
+		return nil, err
+	}
+	if s.lastSeen == nil || token.AccessToken != s.lastSeen.AccessToken || token.RefreshToken != s.lastSeen.RefreshToken {
+		if err := saveToken(s.path, token); err != nil {
+			log.Printf("Aviso: não foi possível salvar o token renovado em %s: %v", s.path, err)
+		} else {
+			s.lastSeen = token
+		}
+	}
+	return token, nil
+}
+
+// getClient carrega o token do disco ou, em modo interativo, inicia o fluxo OAuth.
+func getClient(ctx context.Context, config *oauth2.Config, tokenPath string, allowInteractive bool) (*http.Client, error) {
+	token, err := tokenFromFile(tokenPath)
+	if err != nil {
+		if !allowInteractive {
+			return nil, fmt.Errorf("token OAuth não encontrado em %s; execute `scraper auth` uma vez em um terminal interativo", tokenPath)
+		}
+		if !isInteractive() {
+			return nil, fmt.Errorf("token OAuth não encontrado em %s e o terminal não é interativo; execute `scraper auth` manualmente", tokenPath)
+		}
+		token, err = getTokenFromWeb(config)
+		if err != nil {
+			return nil, err
+		}
+		if err := saveToken(tokenPath, token); err != nil {
+			return nil, err
+		}
+	}
+	base := config.TokenSource(ctx, token)
+	source := &savingTokenSource{base: base, path: tokenPath, lastSeen: token}
+	return oauth2.NewClient(ctx, source), nil
+}
+
+func getTokenFromWeb(config *oauth2.Config) (*oauth2.Token, error) {
+	authURL := config.AuthCodeURL(randomState(), oauth2.AccessTypeOffline, oauth2.ApprovalForce)
+	fmt.Printf("Abra o link no navegador, autorize o acesso somente leitura ao Gmail e cole o código abaixo:\n\n%v\n\nCódigo: ", authURL)
+
+	reader := bufio.NewReader(os.Stdin)
+	line, err := reader.ReadString('\n')
+	if err != nil && line == "" {
+		return nil, fmt.Errorf("não foi possível ler o código de autorização: %w", err)
+	}
+	authCode := strings.TrimSpace(line)
+	if authCode == "" {
+		return nil, fmt.Errorf("código de autorização vazio")
+	}
+
+	token, err := config.Exchange(context.Background(), authCode)
+	if err != nil {
+		return nil, fmt.Errorf("não foi possível recuperar o token: %w", err)
+	}
+	if token.RefreshToken == "" {
+		return nil, fmt.Errorf("o Google não retornou refresh token; revogue o acesso do app na conta Google e autorize novamente")
+	}
+	return token, nil
+}
+
 func tokenFromFile(file string) (*oauth2.Token, error) {
 	f, err := os.Open(file)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	tok := &oauth2.Token{}
-	err = json.NewDecoder(f).Decode(tok)
-	return tok, err
+	token := &oauth2.Token{}
+	err = json.NewDecoder(f).Decode(token)
+	return token, err
 }
 
-// Salva o token em um arquivo local para os próximos acessos
-func saveToken(path string, token *oauth2.Token) {
+func saveToken(path string, token *oauth2.Token) error {
+	if dir := filepath.Dir(path); dir != "" && dir != "." {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			return fmt.Errorf("não foi possível criar o diretório do token: %w", err)
+		}
+	}
 	f, err := os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_TRUNC, 0600)
 	if err != nil {
-		log.Fatalf("Não foi possível armazenar o token: %v", err)
+		return fmt.Errorf("não foi possível armazenar o token: %w", err)
 	}
 	defer f.Close()
-	json.NewEncoder(f).Encode(token)
+	return json.NewEncoder(f).Encode(token)
 }
 
 func headerValue(msg *gmail.Message, name string) string {
+	if msg.Payload == nil {
+		return ""
+	}
 	for _, header := range msg.Payload.Headers {
 		if strings.EqualFold(header.Name, name) {
 			return header.Value
@@ -76,122 +153,293 @@ func headerValue(msg *gmail.Message, name string) string {
 	return ""
 }
 
-func main() {
-	apiBaseUrl := os.Getenv("ORQUESTRADOR_API_URL")
-	if apiBaseUrl == "" {
-		apiBaseUrl = "http://localhost:5190"
+func buildGmailQuery(state syncState) string {
+	if state.LastSuccessfulSync.IsZero() {
+		return "newer_than:30d " + gmailQueryTerms
 	}
-	integrationKey := os.Getenv("ORQUESTRADOR_INTEGRATION_KEY")
+	// O Gmail aceita after: com granularidade de dia; voltamos um dia para
+	// sobrepor fusos/atrasos e filtramos pelo internalDate exato abaixo.
+	startDate := state.LastSuccessfulSync.UTC().AddDate(0, 0, -1).Format("2006/01/02")
+	return fmt.Sprintf("after:%s %s", startDate, gmailQueryTerms)
+}
+
+func listAllMessages(srv *gmail.Service, user, query string) ([]*gmail.Message, error) {
+	var messages []*gmail.Message
+	pageToken := ""
+	for {
+		call := srv.Users.Messages.List(user).Q(query).MaxResults(100)
+		if pageToken != "" {
+			call = call.PageToken(pageToken)
+		}
+		response, err := call.Do()
+		if err != nil {
+			return nil, err
+		}
+		messages = append(messages, response.Messages...)
+		if response.NextPageToken == "" {
+			return messages, nil
+		}
+		pageToken = response.NextPageToken
+	}
+}
+
+type syncReport struct {
+	Sucesso              bool      `json:"sucesso"`
+	Mensagem             string    `json:"mensagem"`
+	MensagensEncontradas int       `json:"mensagensEncontradas"`
+	Importados           int       `json:"importados"`
+	Erros                int       `json:"erros"`
+	ExecutadoEm          time.Time `json:"executadoEm"`
+}
+
+func postSyncStatus(apiBaseURL, integrationKey string, report syncReport) {
+	if integrationKey == "" {
+		return
+	}
+	body, err := json.Marshal(report)
+	if err != nil {
+		return
+	}
+	request, err := http.NewRequest("POST", strings.TrimRight(apiBaseURL, "/")+"/api/importacao/sync-status", bytes.NewReader(body))
+	if err != nil {
+		return
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("X-Email-Ingestion-Key", integrationKey)
+	client := &http.Client{Timeout: 10 * time.Second}
+	response, err := client.Do(request)
+	if err != nil {
+		log.Printf("Aviso: não foi possível reportar o status da sincronização: %v", err)
+		return
+	}
+	defer response.Body.Close()
+	if response.StatusCode >= 300 {
+		log.Printf("Aviso: API recusou o status da sincronização (HTTP %d)", response.StatusCode)
+	}
+}
+
+func authenticate(credentialsPath, tokenPath string) error {
+	config, err := loadOAuthConfig(credentialsPath)
+	if err != nil {
+		return err
+	}
+	ctx := context.Background()
+	client, err := getClient(ctx, config, tokenPath, true)
+	if err != nil {
+		return err
+	}
+	srv, err := gmail.NewService(ctx, option.WithHTTPClient(client))
+	if err != nil {
+		return err
+	}
+	profile, err := srv.Users.GetProfile("me").Do()
+	if err != nil {
+		return fmt.Errorf("token inválido ou sem permissão de leitura do Gmail: %w", err)
+	}
+	fmt.Printf("Gmail autenticado com sucesso para %s. Token salvo em %s.\n", profile.EmailAddress, tokenPath)
+	return nil
+}
+
+func loadOAuthConfig(credentialsPath string) (*oauth2.Config, error) {
+	data, err := os.ReadFile(credentialsPath)
+	if err != nil {
+		return nil, fmt.Errorf("não foi possível ler %s: %w (baixe o JSON OAuth Desktop no Google Cloud Console)", credentialsPath, err)
+	}
+	config, err := google.ConfigFromJSON(data, gmail.GmailReadonlyScope)
+	if err != nil {
+		return nil, fmt.Errorf("credenciais OAuth inválidas em %s: %w", credentialsPath, err)
+	}
+	return config, nil
+}
+
+func runSync() {
+	apiBaseURL := envOrDefault("ORQUESTRADOR_API_URL", "http://localhost:5190")
+	integrationKey := strings.TrimSpace(os.Getenv("ORQUESTRADOR_INTEGRATION_KEY"))
 	if integrationKey == "" {
 		log.Fatal("ORQUESTRADOR_INTEGRATION_KEY deve ser configurada")
 	}
-	syncStatePath := os.Getenv("ORQUESTRADOR_SYNC_STATE_PATH")
-	if syncStatePath == "" {
-		syncStatePath = "cmd/scraper/sync_state.json"
-	}
+	syncStatePath := envOrDefault("ORQUESTRADOR_SYNC_STATE_PATH", "cmd/scraper/sync_state.json")
+	credentialsPath := envOrDefault("ORQUESTRADOR_GMAIL_CREDENTIALS_PATH", "cmd/scraper/credentials.json")
+	tokenPath := envOrDefault("ORQUESTRADOR_GMAIL_TOKEN_PATH", "cmd/scraper/token.json")
+
 	state, err := loadSyncState(syncStatePath)
 	if err != nil {
 		log.Fatalf("Não foi possível ler o estado de sincronização: %v", err)
 	}
+	config, err := loadOAuthConfig(credentialsPath)
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	ctx := context.Background()
-	b, err := os.ReadFile("cmd/scraper/credentials.json")
+	client, err := getClient(ctx, config, tokenPath, true)
 	if err != nil {
-		log.Fatalf("Não foi possível ler o arquivo credentials.json: %v", err)
+		log.Fatal(err)
 	}
-
-	config, err := google.ConfigFromJSON(b, gmail.GmailReadonlyScope)
-	if err != nil {
-		log.Fatalf("Erro ao fazer o parse das credenciais do Google: %v", err)
-	}
-
-	client := getClient(config)
 	srv, err := gmail.NewService(ctx, option.WithHTTPClient(client))
 	if err != nil {
 		log.Fatalf("Erro ao recuperar o cliente do Gmail: %v", err)
 	}
 
-	fmt.Println("Varrendo a caixa de entrada...")
+	executedAt := time.Now().UTC()
 	user := "me"
-	query := "newer_than:30d (pedido OR envio OR entrega OR rastreio OR compra)"
-	if !state.LastSuccessfulSync.IsZero() {
-		query = fmt.Sprintf("after:%s (pedido OR envio OR entrega OR rastreio OR compra)", state.LastSuccessfulSync.Format("2006/01/02"))
-	}
-	req := srv.Users.Messages.List(user).Q(query).MaxResults(50)
-	r, err := req.Do()
+	query := buildGmailQuery(state)
+	fmt.Printf("Varrendo a caixa de entrada (%s)...\n", query)
+	messages, err := listAllMessages(srv, user, query)
 	if err != nil {
+		postSyncStatus(apiBaseURL, integrationKey, syncReport{
+			Sucesso: false, Mensagem: "Falha ao consultar o Gmail: " + truncateRunes(err.Error(), 400), Erros: 1, ExecutadoEm: executedAt,
+		})
 		log.Fatalf("Erro ao buscar mensagens: %v", err)
 	}
 
-	if len(r.Messages) == 0 {
-		fmt.Println("Nenhuma mensagem encontrada no Gmail.")
-		if err := saveSyncState(syncStatePath, syncState{LastSuccessfulSync: time.Now().UTC()}); err != nil {
-			log.Printf("Não foi possível salvar o estado de sincronização: %v", err)
-		}
-		return
-	}
+	found := 0
+	imported := 0
+	errorsCount := 0
+	var maxInternalDate int64 = state.LastProcessedInternalDate
+	httpClient := &http.Client{Timeout: 15 * time.Second}
+	apiURL := strings.TrimRight(apiBaseURL, "/") + "/api/importacao/email"
 
-	encontrouAlgum := false
-	apiUrlPacotes := apiBaseUrl + "/api/importacao/email"
-
-	for _, m := range r.Messages {
-		msg, err := srv.Users.Messages.Get(user, m.Id).Do()
+	for _, summary := range messages {
+		msg, err := srv.Users.Messages.Get(user, summary.Id).Do()
 		if err != nil {
+			log.Printf("Aviso: não foi possível ler a mensagem %s: %v", summary.Id, err)
+			errorsCount++
 			continue
+		}
+		internalDate := msg.InternalDate
+		if internalDate <= state.LastProcessedInternalDate && state.LastProcessedInternalDate > 0 {
+			continue
+		}
+		if internalDate > maxInternalDate {
+			maxInternalDate = internalDate
 		}
 
 		assunto := headerValue(msg, "Subject")
 		remetente := headerValue(msg, "From")
-		classificacao := ClassifyEmail(assunto, msg.Snippet, remetente)
-		codigo := ExtractTrackingCode(msg.Snippet + " " + assunto)
+		bodyText := ExtractBodyText(msg.Payload)
+		contentForClassification := msg.Snippet + " " + truncateRunes(bodyText, 4000)
+		classificacao := ClassifyEmail(assunto, contentForClassification, remetente)
+		codigo := ExtractTrackingCode(assunto + " " + msg.Snippet + " " + bodyText)
 
-		if codigo != "" && (classificacao == EmailShipping || classificacao == EmailDelivery) {
-			fmt.Printf("\n📦 ALERTA DE PACOTE! | Código: %s | (Email ID: %s)\n", codigo, msg.Id)
-			encontrouAlgum = true
+		if codigo == "" || (classificacao != EmailShipping && classificacao != EmailDelivery) {
+			continue
+		}
 
-			payload := map[string]string{
-				"externalId":     msg.Id,
-				"remetente":      remetente,
-				"assunto":        assunto,
-				"codigoRastreio": codigo,
-				"loja":           remetente,
-				"descricao":      "Capturado automaticamente via e-mail",
-				"tipo":           string(classificacao),
-			}
-			jsonValue, _ := json.Marshal(payload)
+		found++
+		fmt.Printf("\nPacote encontrado: %s | (Email ID: %s)\n", codigo, msg.Id)
 
-			reqHttp, err := http.NewRequest("POST", apiUrlPacotes, bytes.NewBuffer(jsonValue))
-			if err != nil {
-				fmt.Printf("   âŒ Erro ao montar a requisiÃ§Ã£o HTTP: %v\n", err)
-				continue
-			}
+		receivedAt := executedAt
+		if internalDate > 0 {
+			receivedAt = time.UnixMilli(internalDate).UTC()
+		}
+		payload := map[string]string{
+			"externalId":     msg.Id,
+			"remetente":      remetente,
+			"assunto":        truncateRunes(assunto, 300),
+			"recebidaEm":     receivedAt.Format(time.RFC3339),
+			"codigoRastreio": codigo,
+			"loja":           ParseStoreName(remetente),
+			"descricao":      "Capturado automaticamente via e-mail",
+			"tipo":           string(classificacao),
+		}
+		jsonValue, err := json.Marshal(payload)
+		if err != nil {
+			errorsCount++
+			continue
+		}
 
-			reqHttp.Header.Set("Content-Type", "application/json")
-			reqHttp.Header.Set("X-Email-Ingestion-Key", integrationKey)
+		reqHTTP, err := http.NewRequest("POST", apiURL, bytes.NewBuffer(jsonValue))
+		if err != nil {
+			fmt.Printf("   Erro ao montar a requisição HTTP: %v\n", err)
+			errorsCount++
+			continue
+		}
+		reqHTTP.Header.Set("Content-Type", "application/json")
+		reqHTTP.Header.Set("X-Email-Ingestion-Key", integrationKey)
 
-			fmt.Printf("   -> Enviando requisição para o Orquestrador...\n")
-			clientHttp := &http.Client{Timeout: 15 * time.Second}
-			resp, err := clientHttp.Do(reqHttp)
-
-			if err != nil {
-				fmt.Printf("   âŒ Falha ao conectar com a API: %v\n", err)
+		fmt.Printf("   -> Enviando requisição para o Orquestrador...\n")
+		resp, err := httpClient.Do(reqHTTP)
+		if err != nil {
+			fmt.Printf("   Falha ao conectar com a API: %v\n", err)
+			errorsCount++
+			continue
+		}
+		var apiResult struct {
+			Imported bool   `json:"imported"`
+			Reason   string `json:"reason"`
+		}
+		_ = json.NewDecoder(resp.Body).Decode(&apiResult)
+		resp.Body.Close()
+		switch {
+		case resp.StatusCode == http.StatusUnauthorized:
+			fmt.Println("   Acesso negado (401): a chave de integração foi rejeitada.")
+			errorsCount++
+		case resp.StatusCode >= 200 && resp.StatusCode < 300:
+			if apiResult.Imported {
+				imported++
+				fmt.Printf("   Sucesso! API salvou o pacote. Status: %d\n", resp.StatusCode)
 			} else {
-				if resp.StatusCode == 200 || resp.StatusCode == 201 {
-					fmt.Printf("   ✅ Sucesso! API salvou o pacote. Status: %d\n", resp.StatusCode)
-				} else if resp.StatusCode == 401 {
-					fmt.Printf("   â›” Acesso Negado (401)! A chave de integração foi rejeitada.\n")
-				} else {
-					fmt.Printf("   âš ï¸ API rejeitou o pacote. Status: %d\n", resp.StatusCode)
-				}
-				resp.Body.Close()
+				fmt.Printf("   Mensagem já importada anteriormente (%s).\n", apiResult.Reason)
 			}
+		default:
+			fmt.Printf("   API rejeitou o pacote. Status: %d\n", resp.StatusCode)
+			errorsCount++
 		}
 	}
 
-	if !encontrouAlgum {
-		fmt.Println("Nenhum código de rastreio encontrado nos últimos 10 e-mails.")
+	if found == 0 {
+		fmt.Println("Nenhum e-mail de envio/entrega com código de rastreio foi encontrado.")
 	}
-	if err := saveSyncState(syncStatePath, syncState{LastSuccessfulSync: time.Now().UTC()}); err != nil {
-		log.Printf("Não foi possível salvar o estado de sincronização: %v", err)
+
+	finishedAt := time.Now().UTC()
+	if errorsCount == 0 {
+		if maxInternalDate == 0 {
+			maxInternalDate = finishedAt.UnixMilli()
+		}
+		if err := saveSyncState(syncStatePath, syncState{
+			LastSuccessfulSync:        finishedAt,
+			LastProcessedInternalDate: maxInternalDate,
+		}); err != nil {
+			log.Printf("Não foi possível salvar o estado de sincronização: %v", err)
+		}
+	}
+
+	message := fmt.Sprintf("Sincronização concluída: %d mensagens candidatas, %d importadas, %d erros.", found, imported, errorsCount)
+	if errorsCount > 0 {
+		message = fmt.Sprintf("Sincronização com falhas: %d mensagens candidatas, %d importadas, %d erros.", found, imported, errorsCount)
+	}
+	fmt.Println(message)
+	postSyncStatus(apiBaseURL, integrationKey, syncReport{
+		Sucesso:              errorsCount == 0,
+		Mensagem:             message,
+		MensagensEncontradas: found,
+		Importados:           imported,
+		Erros:                errorsCount,
+		ExecutadoEm:          finishedAt,
+	})
+	if errorsCount > 0 {
+		os.Exit(1)
+	}
+}
+
+func main() {
+	credentialsPath := envOrDefault("ORQUESTRADOR_GMAIL_CREDENTIALS_PATH", "cmd/scraper/credentials.json")
+	tokenPath := envOrDefault("ORQUESTRADOR_GMAIL_TOKEN_PATH", "cmd/scraper/token.json")
+
+	command := "sync"
+	if len(os.Args) > 1 {
+		command = os.Args[1]
+	}
+	switch command {
+	case "auth":
+		if err := authenticate(credentialsPath, tokenPath); err != nil {
+			log.Fatal(err)
+		}
+	case "sync":
+		runSync()
+	default:
+		fmt.Fprintf(os.Stderr, "Uso: %s [sync|auth]\n", os.Args[0])
+		os.Exit(2)
 	}
 }

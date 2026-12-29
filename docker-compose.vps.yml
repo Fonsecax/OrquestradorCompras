@@ -1,0 +1,21 @@
+# Override para a VPS com Traefik (rede externa "proxy") e HTTPS via Cloudflare DNS-01.
+# Uso:
+#   COMPRAS_DOMAIN=compras.fonsecax.dev docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d --build
+services:
+  web:
+    networks:
+      - default
+      - proxy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=proxy"
+      - "traefik.http.routers.orquestrador.rule=Host(`${COMPRAS_DOMAIN:-compras.fonsecax.dev}`)"
+      - "traefik.http.routers.orquestrador.entrypoints=websecure"
+      - "traefik.http.routers.orquestrador.tls=true"
+      - "traefik.http.routers.orquestrador.tls.certresolver=letsencrypt"
+      - "traefik.http.services.orquestrador.loadbalancer.server.port=80"
+
+networks:
+  proxy:
+    external: true
+    name: proxy

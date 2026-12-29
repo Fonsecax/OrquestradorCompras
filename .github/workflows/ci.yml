@@ -15,6 +15,10 @@ jobs:
       - run: dotnet restore Orquestrador.slnx
       - run: dotnet build Orquestrador.Api/Orquestrador.Api.csproj --no-restore --configuration Release
       - run: dotnet test Orquestrador.Api.Tests/Orquestrador.Api.Tests.csproj --no-restore --configuration Release
+      - name: Check frontend JavaScript syntax
+        run: |
+          node --check Orquestrador.Web/app.js
+          node --check Orquestrador.Web/config.js
 
   worker:
     runs-on: ubuntu-latest

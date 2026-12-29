@@ -9,6 +9,10 @@ import (
 
 type syncState struct {
 	LastSuccessfulSync time.Time `json:"lastSuccessfulSync"`
+	// LastProcessedInternalDate guarda o internalDate (ms) da mensagem mais recente
+	// já tratada. A consulta do Gmail tem granularidade de dia; este cursor evita
+	// reprocessar mensagens antigas e também não pula mensagens do mesmo dia.
+	LastProcessedInternalDate int64 `json:"lastProcessedInternalDate,omitempty"`
 }
 
 func loadSyncState(path string) (syncState, error) {

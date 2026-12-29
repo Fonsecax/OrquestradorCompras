@@ -3,43 +3,158 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self' http://localhost:5190; img-src 'self' data:; object-src 'none'; base-uri 'self'">
     <title>Orquestrador | Suas compras em movimento</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
     <div class="app-container">
         <header class="topbar">
-            <div class="brand"><span class="brand-mark">OC</span><span>Orquestrador <small>STATUS CONSULTANT</small></span></div>
-            <div class="connection"><span id="connectionDot"></span><span id="connectionLabel">Aguardando conexão</span></div>
+            <div class="brand"><span class="brand-mark">OC</span><span>Orquestrador <small>COMPRAS &amp; ENTREGAS</small></span></div>
+            <div class="connection"><span id="connectionDot"></span><span id="connectionLabel">Entre para sincronizar</span></div>
         </header>
 
         <main>
             <section class="hero">
-                <div>
+                <div class="hero-text">
                     <p class="eyebrow">ORQUESTRADOR DE COMPRAS</p>
                     <h1>O caminho da sua compra,<br><em>em movimento.</em></h1>
                     <p class="hero-copy">Uma visão única das suas compras, pacotes e entregas, mesmo quando cada pedido nasceu em um site diferente.</p>
+                    <ul class="hero-points">
+                        <li>Leitura incremental do Gmail com permissão somente leitura</li>
+                        <li>Compras, itens e pacotes reunidos em um só painel</li>
+                        <li>Exportação e exclusão dos seus dados quando quiser</li>
+                    </ul>
                 </div>
+
                 <div class="auth-box">
-                    <label for="emailInput">Acesse seu painel</label>
-                    <div class="auth-controls auth-fields"><input type="email" id="emailInput" placeholder="seu@email.com" autocomplete="email"><input type="password" id="passwordInput" placeholder="Sua senha" autocomplete="current-password"></div>
-                    <div class="auth-controls"><button id="btnLogin">Entrar</button><button id="btnRegister" class="secondary">Criar conta</button><button id="btnAtualizar" class="hidden">Atualizar</button></div>
-                    <div id="accountActions" class="account-actions hidden"><button id="btnExportar" class="link-button">Exportar meus dados</button><button id="btnExcluir" class="danger-button">Excluir conta</button></div>
-                    <p id="authMessage" class="auth-message" role="status"></p>
-                    <p id="lastUpdate">Nenhuma atualização recebida</p>
+                    <div id="loggedOutView">
+                        <p id="authTitle" class="auth-title">Acesse seu painel</p>
+                        <form id="authForm" novalidate>
+                            <div id="nameField" class="field hidden">
+                                <label for="nameInput">Nome</label>
+                                <input type="text" id="nameInput" maxlength="100" placeholder="Seu nome" autocomplete="name">
+                            </div>
+                            <div class="field">
+                                <label for="emailInput">E-mail</label>
+                                <input type="email" id="emailInput" placeholder="seu@email.com" autocomplete="email" required>
+                            </div>
+                            <div class="field">
+                                <label for="passwordInput">Senha</label>
+                                <input type="password" id="passwordInput" placeholder="Sua senha" autocomplete="current-password" required minlength="12">
+                                <small id="passwordHint" class="field-hint hidden">A senha precisa ter pelo menos 12 caracteres.</small>
+                            </div>
+                            <div class="auth-controls">
+                                <button id="btnSubmit" type="submit">Entrar</button>
+                                <button id="btnToggleMode" type="button" class="secondary">Criar conta</button>
+                            </div>
+                        </form>
+                        <p id="authMessage" class="auth-message" role="status"></p>
+                    </div>
+
+                    <div id="loggedInView" class="hidden">
+                        <p class="auth-title">Sessão ativa</p>
+                        <p id="sessionEmail" class="session-email"></p>
+                        <div class="auth-controls">
+                            <button id="btnAtualizar" type="button">Atualizar</button>
+                            <button id="btnLogout" type="button" class="secondary">Sair</button>
+                        </div>
+                        <div id="accountActions" class="account-actions">
+                            <button id="btnExportar" type="button" class="link-button">Exportar meus dados</button>
+                            <button id="btnExcluir" type="button" class="danger-button">Excluir conta</button>
+                        </div>
+                        <p id="sessionMessage" class="auth-message" role="status"></p>
+                        <p id="lastUpdate">Nenhuma atualização recebida</p>
+                    </div>
                 </div>
             </section>
+
             <div id="loading" class="loading hidden">Sincronizando movimentações...</div>
-            <section id="statsContainer" class="stats-grid" aria-live="polite"></section>
-            <section class="section-heading"><div><p class="eyebrow">RASTREAMENTOS</p><h2>Seus pacotes</h2></div><span id="packageCount"></span></section>
-            <div id="pacotesContainer" class="grid-pacotes"></div>
-            <section class="section-heading"><div><p class="eyebrow">COMPRAS RECENTES</p><h2>Todos os pedidos</h2></div><span id="purchaseCount"></span></section>
-            <div id="comprasContainer" class="grid-compras"></div>
+
+            <div id="dashboard" class="hidden">
+                <p id="dashboardMessage" class="notice error hidden" role="status"></p>
+                <section id="syncPanel" class="sync-panel" aria-live="polite"></section>
+                <section id="statsContainer" class="stats-grid" aria-live="polite"></section>
+
+                <section class="section-heading">
+                    <div><p class="eyebrow">RASTREAMENTOS</p><h2>Seus pacotes</h2></div>
+                    <span id="packageCount"></span>
+                </section>
+                <div class="filter-bar">
+                    <input id="packageSearch" type="search" placeholder="Buscar por código ou descrição" aria-label="Buscar pacotes">
+                    <select id="packageStatusFilter" aria-label="Filtrar pacotes por status">
+                        <option value="">Todos os status</option>
+                        <option value="Aguardando Postagem">Aguardando Postagem</option>
+                        <option value="Objeto Postado">Objeto Postado</option>
+                        <option value="Em Trânsito">Em Trânsito</option>
+                        <option value="Saiu para Entrega">Saiu para Entrega</option>
+                        <option value="Entregue">Entregue</option>
+                    </select>
+                </div>
+                <div id="pacotesContainer" class="grid-pacotes"></div>
+
+                <section class="section-heading">
+                    <div><p class="eyebrow">COMPRAS RECENTES</p><h2>Todos os pedidos</h2></div>
+                    <span id="purchaseCount"></span>
+                </section>
+                <div class="filter-bar">
+                    <input id="purchaseSearch" type="search" placeholder="Buscar por loja, pedido ou status" aria-label="Buscar compras">
+                </div>
+                <div id="comprasContainer" class="grid-compras"></div>
+
+                <details class="manual-panel">
+                    <summary>Adicionar rastreio ou compra manualmente</summary>
+                    <div class="manual-grid">
+                        <form id="packageForm" class="manual-form">
+                            <h3>Novo pacote</h3>
+                            <label for="manualTracking">Código de rastreio</label>
+                            <input id="manualTracking" type="text" maxlength="50" placeholder="Ex.: AB123456789BR" required>
+                            <label for="manualDescription">Descrição</label>
+                            <input id="manualDescription" type="text" maxlength="100" placeholder="Ex.: Tênis" required>
+                            <button type="submit">Adicionar pacote</button>
+                        </form>
+                        <form id="purchaseForm" class="manual-form">
+                            <h3>Nova compra</h3>
+                            <label for="purchaseStore">Loja</label>
+                            <input id="purchaseStore" type="text" maxlength="120" placeholder="Ex.: Mercado Livre" required>
+                            <label for="purchaseOrderId">Pedido (opcional)</label>
+                            <input id="purchaseOrderId" type="text" maxlength="150" placeholder="Ex.: 123456789">
+                            <div class="field-row">
+                                <div>
+                                    <label for="purchaseTotal">Total (opcional)</label>
+                                    <input id="purchaseTotal" type="number" min="0" step="0.01" placeholder="0,00">
+                                </div>
+                                <div>
+                                    <label for="purchaseCurrency">Moeda</label>
+                                    <select id="purchaseCurrency">
+                                        <option value="BRL">BRL</option>
+                                        <option value="USD">USD</option>
+                                        <option value="EUR">EUR</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <label for="purchaseStatus">Status</label>
+                            <select id="purchaseStatus">
+                                <option value="Importada">Importada</option>
+                                <option value="Em transporte">Em transporte</option>
+                                <option value="Entregue">Entregue</option>
+                                <option value="Cancelada">Cancelada</option>
+                            </select>
+                            <label for="purchaseDate">Data da compra (opcional)</label>
+                            <input id="purchaseDate" type="date">
+                            <button type="submit">Adicionar compra</button>
+                        </form>
+                    </div>
+                    <p id="manualMessage" class="auth-message" role="status"></p>
+                </details>
+            </div>
         </main>
     </div>
 
-    <!-- Aqui ele chama o arquivo app.js separado! -->
-    <script src="app.js"></script> 
+    <script src="config.js"></script>
+    <script src="app.js"></script>
 </body>
 </html>

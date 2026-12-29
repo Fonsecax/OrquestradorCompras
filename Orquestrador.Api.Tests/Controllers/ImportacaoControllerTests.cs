@@ -66,6 +66,44 @@ public sealed class ImportacaoControllerTests
         Assert.Equal(1, await context.Pacotes.CountAsync());
     }
 
+    [Fact]
+    public async Task RegistrarSyncStatus_PersistsStatusForIntegrationUser()
+    {
+        await using var context = CreateContext();
+        var userId = Guid.NewGuid();
+        var controller = CreateController(context, "integration-secret", userId);
+
+        var result = await controller.RegistrarSyncStatus(new SyncStatusRequest
+        {
+            Sucesso = true,
+            Mensagem = "Sincronização concluída",
+            MensagensEncontradas = 3,
+            Importados = 2,
+            Erros = 0,
+            ExecutadoEm = new DateTime(2026, 12, 28, 12, 0, 0, DateTimeKind.Utc)
+        }, CancellationToken.None);
+
+        Assert.IsType<OkResult>(result);
+        var status = await context.StatusSincronizacao.SingleAsync();
+        Assert.Equal(userId, status.UsuarioId);
+        Assert.Equal("Sucesso", status.UltimoStatus);
+        Assert.Equal(3, status.UltimasMensagensEncontradas);
+        Assert.Equal(2, status.UltimosImportados);
+        Assert.NotNull(status.UltimaSincronizacaoBemSucedidaEm);
+    }
+
+    [Fact]
+    public async Task RegistrarSyncStatus_RejectsInvalidIntegrationKey()
+    {
+        await using var context = CreateContext();
+        var controller = CreateController(context, "integration-secret", Guid.NewGuid(), "wrong-secret");
+
+        var result = await controller.RegistrarSyncStatus(new SyncStatusRequest { Sucesso = true }, CancellationToken.None);
+
+        Assert.IsType<UnauthorizedResult>(result);
+        Assert.Empty(context.StatusSincronizacao);
+    }
+
     private static ImportacaoController CreateController(AppDbContext context, string configuredKey, Guid userId, string? requestKey = null)
     {
         var configuration = new ConfigurationBuilder()

@@ -27,6 +27,7 @@ public sealed class UsuariosControllerTests
         context.Usuarios.Add(new Usuario { Id = userId, Nome = "User", Email = "user@example.test" });
         context.Compras.Add(purchase);
         context.MensagensEmail.Add(new MensagemEmail { UsuarioId = userId, ExternalId = "email-1", Tipo = "Pedido" });
+        context.StatusSincronizacao.Add(new StatusSincronizacao { UsuarioId = userId, UltimoStatus = "Sucesso" });
         await context.SaveChangesAsync();
 
         var result = await CreateController(context, userId).DeleteMinhaConta(CancellationToken.None);
@@ -37,6 +38,7 @@ public sealed class UsuariosControllerTests
         Assert.Empty(context.ItensCompra);
         Assert.Empty(context.Pacotes);
         Assert.Empty(context.MensagensEmail);
+        Assert.Empty(context.StatusSincronizacao);
     }
 
     private static UsuariosController CreateController(AppDbContext context, Guid userId)

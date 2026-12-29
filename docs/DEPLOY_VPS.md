@@ -1,8 +1,8 @@
 # Deploy em VPS (guia operacional)
 
-Guia para colocar o OrquestradorCompras em uma VPS Linux única, com Docker Compose, HTTPS e backup. É um roteiro de **single-node**: serve para portfólio/demo e uso pessoal, não é uma arquitetura de alta disponibilidade.
+Guia para colocar o OrquestradorCompras em uma VPS Linux única com Docker Compose, Traefik (HTTPS via Cloudflare DNS-01) e backup. É um roteiro de **single-node**: serve para portfólio/demo e uso pessoal, não é uma arquitetura de alta disponibilidade.
 
-> A VPS antiga foi excluída: sem backup externo, o banco, o `.env`, o `sync_state` do scraper e o token OAuth do Gmail foram perdidos. Este guia assume um ambiente novo.
+> A VPS antiga foi excluída: sem backup externo, o banco, o `.env`, o `sync_state` do scraper e o token OAuth do Gmail foram perdidos. Este guia assume um ambiente novo. A VPS atual já usa Traefik na rede Docker externa `proxy`, com certificados resolvidos por DNS-01 na Cloudflare; os domínios abaixo seguem esse padrão (`compras.fonsecax.dev`).
 
 ## 1. Dimensionamento e pré-requisitos
 
@@ -10,11 +10,12 @@ Sugestão mínima:
 
 - 2 vCPU, 2 GB de RAM, 20 GB de disco.
 - Ubuntu 24.04 LTS ou Debian 12.
-- Domínio próprio (ex.: `app.seudominio.com` e `api.seudominio.com`).
+- Domínio/subdomínio apontando para a VPS (ex.: `compras.seudominio.com`).
 - Docker Engine + Docker Compose plugin.
+- Traefik já rodando na rede externa `proxy` com resolver `letsencrypt` (DNS-01).
 - Portas 22, 80 e 443 liberadas no firewall do provedor.
 
-Não exponha as portas `5432` (PostgreSQL) nem a `8080` do frontend diretamente na internet.
+Não exponha as portas `5432` (PostgreSQL), `5190` (API) nem `8080` (frontend) diretamente na internet; o Compose já as publica somente em `127.0.0.1`.
 
 ## 2. Preparar a VPS
 
@@ -38,22 +39,16 @@ Confirme:
 ```bash
 docker version
 docker compose version
+docker network inspect proxy >/dev/null && echo "rede proxy OK"
 ```
 
 ## 3. DNS
 
-Crie os registros `A` (e `AAAA`, se houver IPv6) apontando para o IP da VPS:
-
-| Nome | Tipo | Valor |
-|---|---|---|
-| `app.seudominio.com` | A | IP da VPS |
-| `api.seudominio.com` | A | IP da VPS |
-
-Espere a propagação antes de pedir o certificado TLS.
+Crie o registro `A` (e `AAAA`, se houver IPv6) de `compras.seudominio.com` apontando para o IP da VPS. Na Cloudflare, o registro pode ficar proxied (nuvem laranja) porque o desafio DNS-01 usa a API da Cloudflare configurada no Traefik. Espere a propagação antes de subir o deploy.
 
 ## 4. Clonar o projeto e configurar o ambiente
 
-O repositório agora é público, então não é necessário token para clonar:
+O repositório é público, então não é necessário token para clonar:
 
 ```bash
 sudo mkdir -p /opt/orquestrador
@@ -80,29 +75,36 @@ DB_PASSWORD=<senha-forte>
 JWT_KEY=<pelo-menos-32-caracteres>
 JWT_ISSUER=OrquestradorAuth
 JWT_AUDIENCE=OrquestradorApp
-CORS_ALLOWED_ORIGINS=https://app.seudominio.com
+CORS_ALLOWED_ORIGINS=https://compras.seudominio.com
 EMAIL_INGESTION_KEY=<chave-forte>
 EMAIL_INGESTION_USER_ID=<id-do-usuario-dono-da-caixa>
-ORQUESTRADOR_API_URL=https://api.seudominio.com
+ORQUESTRADOR_API_URL=https://compras.seudominio.com
 ORQUESTRADOR_INTEGRATION_KEY=<mesma-chave-de-EMAIL_INGESTION_KEY>
 ORQUESTRADOR_SYNC_STATE_PATH=/var/lib/orquestrador/sync_state.json
+ORQUESTRADOR_GMAIL_CREDENTIALS_PATH=/opt/orquestrador/secrets/gmail-credentials.json
+ORQUESTRADOR_GMAIL_TOKEN_PATH=/opt/orquestrador/secrets/gmail-token.json
 LINKTRACK_USER=<usuario>
 LINKTRACK_TOKEN=<token>
-ALLOW_DEMO_LOGIN=false
+COMPRAS_DOMAIN=compras.seudominio.com
 ```
 
-Para obter o `EMAIL_INGESTION_USER_ID`: crie a conta pelo frontend, faça login e consulte `GET /api/usuarios` com o Bearer token, ou consulte a tabela `"Usuarios"` no PostgreSQL. Use uma conta dedicada à importação.
+Para obter o `EMAIL_INGESTION_USER_ID`: crie a conta pelo frontend após subir a stack, faça login e consulte `GET /api/usuarios` com o Bearer token (ou consulte a tabela `"Usuarios"` no PostgreSQL). Depois rode `docker compose up -d` para recriar a API com o id correto. Use uma conta dedicada à importação, se possível.
 
 ## 5. Subir a stack
 
 ```bash
 cd /opt/orquestrador/OrquestradorCompras
-docker compose up -d --build
+docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d --build
 docker compose ps
 curl -fsS http://127.0.0.1:5190/health
+curl -fsS http://127.0.0.1:8080/health
 ```
 
-A API roda em `127.0.0.1:5190` e aplica as migrations do EF Core na inicialização. O PostgreSQL fica em `127.0.0.1:5432`, acessível apenas pela VPS.
+O que sobe:
+
+- `tracking_db`: PostgreSQL 15, apenas em `127.0.0.1:5432`, com volume `pgdata` e healthcheck.
+- `tracking_api`: ASP.NET Core em `127.0.0.1:5190`, aplica as migrations do EF Core na inicialização.
+- `tracking_web`: nginx servindo o frontend estático e fazendo proxy de `/api` e `/health` para a API; conectado à rede `proxy` do Traefik com roteador para `COMPRAS_DOMAIN`.
 
 O worker simulador **não** sobe por padrão. Para uma demo local com ele:
 
@@ -110,79 +112,64 @@ O worker simulador **não** sobe por padrão. Para uma demo local com ele:
 docker compose --profile demo up -d --build
 ```
 
-## 6. Frontend e HTTPS com Caddy
+## 6. HTTPS com Traefik
 
-Instale o Caddy:
+O override `docker-compose.vps.yml` já adiciona as labels do Traefik:
+
+```yaml
+traefik.http.routers.orquestrador.rule=Host(`compras.seudominio.com`)
+traefik.http.services.orquestrador.loadbalancer.server.port=80
+```
+
+Confirme o roteador e o certificado:
 
 ```bash
-sudo apt install -y debian-keyring debian-archive-keyring apt-transport-https
-curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' | sudo gpg --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg
-curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' | sudo tee /etc/apt/sources.list.d/caddy-stable.list
-sudo apt update && sudo apt install -y caddy
+docker logs traefik --tail 50
+curl -I https://compras.seudominio.com/health
+curl -I https://compras.seudominio.com/
 ```
 
-Edite `/etc/caddy/Caddyfile`:
-
-```caddyfile
-app.seudominio.com {
-    root * /opt/orquestrador/OrquestradorCompras/Orquestrador.Web
-    file_server
-    encode gzip
-}
-
-api.seudominio.com {
-    reverse_proxy 127.0.0.1:5190
-    encode gzip
-}
-```
-
-Valide e recarregue:
-
-```bash
-sudo caddy validate --config /etc/caddy/Caddyfile
-sudo systemctl reload caddy
-sudo systemctl status caddy
-```
-
-O Caddy obtém e renova o certificado automaticamente.
-
-### Apontar o frontend para a API
-
-O frontend é estático e lê `window.ORQUESTRADOR_API_URL`. Edite `Orquestrador.Web/index.html` e insira, **antes** de `app.js`:
-
-```html
-<script>window.ORQUESTRADOR_API_URL = "https://api.seudominio.com";</script>
-<script src="app.js"></script>
-```
-
-Atenção: essa alteração é local da VPS; um `git pull` pode conflitar. Se for atualizar com frequência, prefira transformar isso em um `config.js` não versionado e referenciá-lo no HTML.
-
-Teste:
-
-```bash
-curl -I https://api.seudominio.com/health
-```
+O frontend usa `window.location.origin` em produção, então não é mais necessário editar `index.html` para apontar a API: nginx encaminha `/api` no mesmo domínio. Se em algum momento a API ficar em outro subdomínio, edite `Orquestrador.Web/config.js` (arquivo versionado, sem conflito com `git pull`) ou passe `window.ORQUESTRADOR_API_URL` antes de `app.js`.
 
 ## 7. OAuth do Gmail (scraper)
 
-O scraper é uma execução **one-shot**: lê os e-mails novos e encerra. Ele não deve rodar como serviço contínuo.
+O scraper é uma execução **one-shot**: lê os e-mails novos, envia os eventos e o status da sincronização para a API, e encerra. Ele não deve rodar como serviço contínuo. A autenticação do Gmail é separada do login do painel.
 
 1. No Google Cloud Console, crie um projeto e ative a **Gmail API**.
 2. Configure a tela de consentimento OAuth (External/Testing) e adicione sua conta como test user.
 3. Crie credenciais do tipo **Desktop app** e baixe o JSON.
-4. Na VPS, coloque o arquivo em `Orquestrador.Worker/cmd/scraper/credentials.json` (modo `600`).
-5. Execute uma vez de forma interativa para gerar `token.json`:
+4. Na VPS, guarde o arquivo fora do repositório:
+
+```bash
+sudo mkdir -p /opt/orquestrador/secrets
+sudo chown "$USER":"$USER" /opt/orquestrador/secrets
+chmod 700 /opt/orquestrador/secrets
+# copie o JSON baixado para /opt/orquestrador/secrets/gmail-credentials.json
+chmod 600 /opt/orquestrador/secrets/gmail-credentials.json
+```
+
+5. Compile o binário do scraper usando o Docker (não é necessário instalar Go na VPS):
+
+```bash
+mkdir -p /opt/orquestrador/bin
+docker run --rm \
+  -v /opt/orquestrador/OrquestradorCompras/Orquestrador.Worker:/src \
+  -w /src \
+  -v /opt/orquestrador/bin:/out \
+  golang:1.25.4-alpine \
+  sh -c "CGO_ENABLED=0 go build -o /out/scraper ./cmd/scraper"
+chmod 755 /opt/orquestrador/bin/scraper
+```
+
+6. Rode a autenticação uma vez em um terminal interativo (ela imprime uma URL, pede o código de autorização e salva o token):
 
 ```bash
 cd /opt/orquestrador/OrquestradorCompras/Orquestrador.Worker
-go run ./cmd/scraper
+set -a && . ../.env && set +a
+/opt/orquestrador/bin/scraper auth
 ```
 
-O comando imprime uma URL, pede o código de autorização e salva `cmd/scraper/token.json`. Depois, compile o binário:
-
-```bash
-go build -o /opt/orquestrador/bin/scraper ./cmd/scraper
-```
+O comando valida o token consultando o perfil do Gmail e o salva em `ORQUESTRADOR_GMAIL_TOKEN_PATH` (modo `600`). Se o terminal não for interativo, ele falha com instrução clara em vez de travar o timer.
 
 Crie `/etc/systemd/system/orquestrador-scraper.service`:
 
@@ -195,7 +182,7 @@ Type=oneshot
 User=<usuario>
 WorkingDirectory=/opt/orquestrador/OrquestradorCompras/Orquestrador.Worker
 EnvironmentFile=/opt/orquestrador/OrquestradorCompras/.env
-ExecStart=/opt/orquestrador/bin/scraper
+ExecStart=/opt/orquestrador/bin/scraper sync
 ```
 
 E `/etc/systemd/system/orquestrador-scraper.timer`:
@@ -220,15 +207,15 @@ systemctl list-timers orquestrador-scraper.timer
 journalctl -u orquestrador-scraper.service -n 50 --no-pager
 ```
 
-Nunca versione `credentials.json` ou `token.json`.
+Depois de cada execução, o frontend mostra em "Leitura de e-mails (Gmail)" a última execução, o último sucesso, quantas mensagens foram encontradas/importadas e eventuais erros. Nunca versione `credentials.json` ou `token.json`.
 
 ## 8. Backup (obrigatório)
 
 O que precisa ser salvo:
 
 - banco PostgreSQL (volume `pgdata`);
-- cursor do scraper (`/var/lib/orquestrador/sync_state.json` ou volume `workerstate`);
-- `.env` e arquivos de credenciais OAuth (guardados com segurança, fora do Git).
+- cursor do scraper (`ORQUESTRADOR_SYNC_STATE_PATH` ou volume `workerstate`);
+- `.env` e arquivos de credenciais OAuth em `/opt/orquestrador/secrets` (guardados com segurança, fora do Git).
 
 Backup diário do banco:
 
@@ -247,33 +234,33 @@ Agende no cron (`crontab -e`):
 Teste a restauração em um banco descartável antes de confiar no backup:
 
 ```bash
-gunzip -c /opt/orquestrador/backups/db-2026-12-19.sql.gz | \
+gunzip -c /opt/orquestrador/backups/db-2026-12-28.sql.gz | \
   docker compose exec -T db psql -U admin -d TrackingDb
 ```
 
-Copie os backups para fora da VPS (outro servidor, storage de objetos ou máquina local). Backup só na mesma VPS não protege contra perda da instância.
+Copie os backups (e o `.env`/segredos, cifrados) para fora da VPS (outro servidor, storage de objetos ou máquina local). Backup só na mesma VPS não protege contra perda da instância.
 
 ## 9. Atualizações
 
 ```bash
 cd /opt/orquestrador/OrquestradorCompras
 git pull --ff-only
-docker compose up -d --build
+docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d --build
 docker compose ps
 curl -fsS http://127.0.0.1:5190/health
+curl -fsS https://compras.seudominio.com/health
 ```
 
 Antes de atualizar, faça um backup. As migrations são aplicadas automaticamente na subida da API; se houver mudança incompatível, restaure o dump.
 
 ## 10. Segurança e operação
 
-- Mantenha `ALLOW_DEMO_LOGIN=false`.
 - Restrinja `CORS_ALLOWED_ORIGINS` ao domínio real do frontend.
 - Use chaves diferentes para `JWT_KEY`, `DB_PASSWORD` e `EMAIL_INGESTION_KEY`.
 - Não reutilize credenciais antigas; gere tudo novo.
 - Mantenha `.env`, `credentials.json` e `token.json` com permissão `600`.
-- Não exponha o PostgreSQL publicamente.
-- Rode `docker compose logs -f api` e `journalctl -u caddy` ao investigar erros.
+- Não exponha o PostgreSQL nem a API publicamente; o nginx faz o proxy no mesmo domínio.
+- Rode `docker compose logs -f api` e `docker compose logs -f web` ao investigar erros; `journalctl -u orquestrador-scraper.service` para o scraper.
 - Monitore `GET /health` com um uptime checker.
 - Para demo pública, evite conectar seu Gmail pessoal; use uma caixa dedicada ou dados sintéticos.
 
@@ -283,19 +270,22 @@ Antes de atualizar, faça um backup. As migrations são aplicadas automaticament
 |---|---|
 | `DB_PASSWORD must be set` | `.env` na raiz do projeto e variáveis obrigatórias preenchidas |
 | API não responde | `docker compose ps`, `docker compose logs api`, porta `127.0.0.1:5190` |
-| Erro de CORS no navegador | `CORS_ALLOWED_ORIGINS` com o domínio exato do frontend |
-| Frontend chama `localhost:5190` | `window.ORQUESTRADOR_API_URL` não foi definido antes de `app.js` |
-| Scraper falha com 401 | `ORQUESTRADOR_INTEGRATION_KEY` diferente de `EMAIL_INGESTION_KEY` |
-| Scraper não acha e-mails | OAuth expirado, escopo de leitura ou cursor em `sync_state.json` |
-| Certificado TLS não emitido | DNS ainda não propagou ou portas 80/443 fechadas |
+| Frontend não abre ou 502 | `docker compose logs web`, rede `proxy` do Traefik, labels e `COMPRAS_DOMAIN` |
+| Login retorna 401/429 | credenciais incorretas ou rate limit (10 tentativas/min por IP) |
+| Sessão some ao recarregar | `sessionStorage` é por aba; faça login novamente |
+| Erro de CORS no navegador | use o frontend em `https://compras.seudominio.com` (proxy mesmo domínio) ou ajuste `CORS_ALLOWED_ORIGINS` / `config.js` |
+| Scraper falha com token ausente | rode `scraper auth` manualmente com `ORQUESTRADOR_GMAIL_TOKEN_PATH` correto |
+| Scraper falha com 401 na API | `ORQUESTRADOR_INTEGRATION_KEY` diferente de `EMAIL_INGESTION_KEY` |
+| Scraper não acha e-mails | OAuth revogado/expirado, escopo de leitura, `EMAIL_INGESTION_USER_ID` incorreto ou cursor em `sync_state.json` |
+| Certificado TLS não emitido | DNS ainda não propagou, token Cloudflare ou rede `proxy`/Traefik |
 
 ## 12. Checklist final
 
-- [ ] DNS de `app` e `api` apontando para a VPS.
+- [ ] DNS de `compras` apontando para a VPS e Traefik com resolver `letsencrypt`.
 - [ ] Secrets novos em `.env` com permissão `600`.
-- [ ] `docker compose up -d --build` saudável e `/health` respondendo.
-- [ ] HTTPS válido nos dois domínios.
-- [ ] Frontend apontando para a API pública.
-- [ ] OAuth do Gmail refeito e timer do scraper ativo.
+- [ ] `docker compose -f docker-compose.yml -f docker-compose.vps.yml up -d --build` saudável e `/health` respondendo localmente e via HTTPS.
+- [ ] Conta criada pelo frontend e `EMAIL_INGESTION_USER_ID` atualizado.
+- [ ] OAuth do Gmail executado com `scraper auth` e timer do scraper ativo.
+- [ ] Painel exibindo status da leitura do Gmail sem erros.
 - [ ] Backups diários saindo da VPS.
 - [ ] Restauração de backup testada.

@@ -12,6 +12,7 @@ namespace Orquestrador.Api.Data
         public DbSet<Compra> Compras { get; set; }
         public DbSet<ItemCompra> ItensCompra { get; set; }
         public DbSet<MensagemEmail> MensagensEmail { get; set; }
+        public DbSet<StatusSincronizacao> StatusSincronizacao { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -32,6 +33,14 @@ namespace Orquestrador.Api.Data
                 .HasIndex(m => new { m.UsuarioId, m.ExternalId }).IsUnique();
             modelBuilder.Entity<Pacote>()
                 .HasIndex(p => new { p.UsuarioId, p.CodigoRastreio });
+            modelBuilder.Entity<StatusSincronizacao>()
+                .HasIndex(s => s.UsuarioId)
+                .IsUnique();
+            modelBuilder.Entity<StatusSincronizacao>()
+                .HasOne(s => s.Usuario)
+                .WithMany()
+                .HasForeignKey(s => s.UsuarioId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }
