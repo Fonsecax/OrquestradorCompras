@@ -148,6 +148,14 @@ chmod 700 /opt/orquestrador/secrets
 chmod 600 /opt/orquestrador/secrets/gmail-credentials.json
 ```
 
+Se o console novo do Google Auth Platform não exibir o botão de baixar JSON, abra o cliente OAuth do tipo Desktop, copie o **Client ID** e o **Client secret** e monte o arquivo com:
+
+```bash
+ssh -t vps /opt/orquestrador/configurar-gmail.sh
+# cole o Client ID e o Client secret quando pedir; o script salva
+# /opt/orquestrador/secrets/gmail-credentials.json com permissão 600.
+```
+
 5. Compile o binário do scraper usando o Docker (não é necessário instalar Go na VPS):
 
 ```bash
